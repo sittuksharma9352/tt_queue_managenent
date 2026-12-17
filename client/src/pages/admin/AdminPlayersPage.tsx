@@ -12,16 +12,18 @@ import { PageLoader } from '../../components/ui/Spinner';
 import { useAuth } from '../../context/AuthContext';
 import { useAction } from '../../hooks/useAction';
 import { usePaged } from '../../hooks/usePaged';
+import { useTableState } from '../../hooks/useQueue';
 import { adminApi } from '../../lib/adminApi';
 import { api } from '../../lib/api';
 import type { AdminPlayer } from '../../types/api';
 
-type Pending = { player: AdminPlayer; kind: 'suspend' | 'activate' | 'promote' | 'demote' };
+type Pending = { player: AdminPlayer; kind: 'suspend' | 'activate' | 'controller' | 'uncontroller' | 'demote' };
 
 const PENDING_TEXT: Record<Pending['kind'], (n: string) => { title: string; body: string; label: string; danger: boolean }> = {
   suspend: (n) => ({ title: `Suspend ${n}?`, body: 'They are logged out everywhere, removed from the queue or table, and cannot log in until reactivated.', label: 'Suspend', danger: true }),
   activate: (n) => ({ title: `Reactivate ${n}?`, body: 'They can log in and join the queue again.', label: 'Reactivate', danger: false }),
-  promote: (n) => ({ title: `Make ${n} an admin?`, body: 'Admins can control matches, the queue, settings and other players.', label: 'Make admin', danger: true }),
+  controller: (n) => ({ title: `Make ${n} the match controller?`, body: 'They can confirm who won while no admin is at the table. No queue or settings rights. The role ends when they leave the queue.', label: 'Make controller', danger: false }),
+  uncontroller: (n) => ({ title: `Remove ${n} as match controller?`, body: 'They go back to being a regular player.', label: 'Remove controller', danger: false }),
   demote: (n) => ({ title: `Remove admin rights from ${n}?`, body: 'They become a regular player.', label: 'Remove admin', danger: false }),
 };
 
@@ -35,6 +37,8 @@ export function AdminPlayersPage() {
   const list = usePaged<AdminPlayer>('/admin/players', { search: term, status, role, page, limit: 20 });
   const { busy, run } = useAction(() => void list.reload());
   const [pending, setPending] = useState<Pending | null>(null);
+  const table = useTableState();
+  const controllerId = table.data?.controller?.id;
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -47,7 +51,15 @@ export function AdminPlayersPage() {
   const apply = async () => {
     if (!pending) return;
     const { player, kind } = pending;
-    const body = kind === 'suspend' ? { accountStatus: 'SUSPENDED' } : kind === 'activate' ? { accountStatus: 'ACTIVE' } : { role: kind === 'promote' ? 'ADMIN' : 'PLAYER' };
+    if (kind === 'controller' || kind === 'uncontroller') {
+      const ok = await run('update', () => adminApi.setController(kind === 'controller' ? player.id : null), kind === 'controller' ? `${player.name} is now the match controller` : 'Controller removed');
+      if (ok) {
+        setPending(null);
+        void table.refresh();
+      }
+      return;
+    }
+    const body = kind === 'suspend' ? { accountStatus: 'SUSPENDED' } : kind === 'activate' ? { accountStatus: 'ACTIVE' } : { role: 'PLAYER' };
     if (await run('update', () => api.patch(`/admin/players/${player.id}`, body), 'Player updated')) setPending(null);
   };
   const text = pending ? PENDING_TEXT[pending.kind](pending.player.name) : null;
@@ -118,6 +130,7 @@ export function AdminPlayersPage() {
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap gap-1">
                           {p.role === 'ADMIN' && <Badge tone="dark">admin</Badge>}
+                          {controllerId === p.id && <Badge tone="green">🎮 controller</Badge>}
                           <Badge tone={p.accountStatus === 'ACTIVE' ? 'green' : 'red'}>{p.accountStatus.toLowerCase()}</Badge>
                         </div>
                       </td>
@@ -134,9 +147,19 @@ export function AdminPlayersPage() {
                           )}
                           {!self && (
                             <>
-                              <Button size="sm" variant="ghost" onClick={() => setPending({ player: p, kind: p.role === 'ADMIN' ? 'demote' : 'promote' })}>
-                                {p.role === 'ADMIN' ? 'Remove admin' : 'Make admin'}
-                              </Button>
+                              {p.role === 'ADMIN' ? (
+                                <Button size="sm" variant="ghost" onClick={() => setPending({ player: p, kind: 'demote' })}>
+                                  Remove admin
+                                </Button>
+                              ) : controllerId === p.id ? (
+                                <Button size="sm" variant="ghost" onClick={() => setPending({ player: p, kind: 'uncontroller' })}>
+                                  Remove controller
+                                </Button>
+                              ) : p.queue && p.accountStatus === 'ACTIVE' ? (
+                                <Button size="sm" variant="ghost" onClick={() => setPending({ player: p, kind: 'controller' })}>
+                                  Make controller
+                                </Button>
+                              ) : null}
                               <Button
                                 size="sm"
                                 variant="ghost"
