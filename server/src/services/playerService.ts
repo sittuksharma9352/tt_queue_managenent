@@ -176,9 +176,27 @@ export async function listActivityLogs(opts: Page & { userId?: string; action?: 
     ActivityLogModel.countDocuments(filter),
     ActivityLogModel.find(filter).sort({ timestamp: -1, _id: -1 }).skip((opts.page - 1) * opts.limit).limit(opts.limit).lean(),
   ]);
-  const people = [...new Set(logs.flatMap((l) => [l.userId, l.performedBy].filter(Boolean).map(str)))];
+  // Matches referenced by the logs: their teams turn "winnerSide: B" into player names.
+  const matchIds = [...new Set(logs.map((l) => l.matchId).filter(Boolean).map(str))];
+  const matches = matchIds.length
+    ? await MatchModel.find({ _id: { $in: matchIds } }).select('teamAPlayers teamBPlayers').lean()
+    : [];
+  const people = [
+    ...new Set([
+      ...logs.flatMap((l) => [l.userId, l.performedBy].filter(Boolean).map(str)),
+      ...matches.flatMap((m) => [...m.teamAPlayers, ...m.teamBPlayers].map(str)),
+    ]),
+  ];
   const users = await UserModel.find({ _id: { $in: people } }).select('name').lean();
   const names = new Map(users.map((u) => [String(u._id), u.name]));
+  const teamNames = new Map(
+    matches.map((m) => {
+      const team = (ids: unknown[]) => ids.map((id) => names.get(str(id)) ?? 'Unknown').join('_AND_');
+      return [str(m._id), { A: team(m.teamAPlayers), B: team(m.teamBPlayers) }];
+    }),
+  );
+  const readable = (state: unknown, matchId: unknown) =>
+    withTeamNames(state, matchId ? teamNames.get(str(matchId)) : undefined);
   return {
     total,
     page: opts.page,
@@ -189,11 +207,33 @@ export async function listActivityLogs(opts: Page & { userId?: string; action?: 
       user: l.userId ? { id: str(l.userId), name: names.get(str(l.userId)) ?? 'Unknown' } : null,
       performedBy: l.performedBy ? { id: str(l.performedBy), name: names.get(str(l.performedBy)) ?? 'Unknown' } : { id: null, name: 'System' },
       matchId: l.matchId ? str(l.matchId) : null,
-      previousState: l.previousState,
-      newState: l.newState,
+      previousState: readable(l.previousState, l.matchId),
+      newState: readable(l.newState, l.matchId),
       message: l.message,
       timestamp: l.timestamp,
     })),
+  };
+}
+
+/**
+ * Replaces team letters in a logged result with the players' names, e.g.
+ * { winnerSide: 'B', scores: { teamA: 7, teamB: 11 } } becomes
+ * { winner: 'Rohan_AND_Sneha', scores: { 'Aarav_AND_Priya': 7, 'Rohan_AND_Sneha': 11 } }.
+ * Anything else in the state is kept as it is.
+ */
+export function withTeamNames(state: unknown, teams: { A: string; B: string } | undefined): unknown {
+  if (!teams || !state || typeof state !== 'object' || Array.isArray(state)) return state;
+  const { winnerSide, scores, ...rest } = state as Record<string, unknown>;
+  const hasWinner = winnerSide === 'A' || winnerSide === 'B';
+  const s = scores as { teamA?: unknown; teamB?: unknown } | null | undefined;
+  const hasScores = !!s && typeof s === 'object' && 'teamA' in s && 'teamB' in s;
+  if (!hasWinner && !hasScores) return state;
+  // Both teams can't share a key; only happens if two teams have identical names.
+  const nameB = teams.B === teams.A ? `${teams.B} (2)` : teams.B;
+  return {
+    ...(hasWinner ? { winner: winnerSide === 'A' ? teams.A : nameB } : {}),
+    ...(hasScores ? { scores: { [teams.A]: s!.teamA, [nameB]: s!.teamB } } : scores !== undefined ? { scores } : {}),
+    ...rest,
   };
 }
 

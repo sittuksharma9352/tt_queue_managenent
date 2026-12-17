@@ -19,7 +19,6 @@ const RealtimeContext = createContext<RealtimeApi | null>(null);
 
 const NOTIFICATION_TONE: Record<string, ToastTone> = {
   MATCH_READY: 'success',
-  CONFIRM_RESULT: 'warning',
   NO_SHOW: 'error',
   ADMIN_ACTION_REQUIRED: 'warning',
 };

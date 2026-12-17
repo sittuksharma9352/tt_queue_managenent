@@ -187,7 +187,6 @@ export async function getMyStatus(deps: EngineDeps, userId: string) {
       checkInDeadline: match.status === 'READY' && match.readyAt ? new Date(match.readyAt.getTime() + timeoutSec * 1000) : null,
       startedAt: match.startedAt,
       resultReport: report ? { winnerSide: report.winnerSide, scores: report.scores ?? null, reportedBySide: reporterSide } : null,
-      canRespondToResult: match.status === 'RESULT_PENDING' && reporterSide !== null && reporterSide !== mySide,
     };
   }
 

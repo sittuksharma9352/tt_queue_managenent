@@ -9,7 +9,7 @@ import { Select } from '../ui/Select';
 import { TextField } from '../ui/TextField';
 import { useAction } from '../../hooks/useAction';
 
-type Dialog = null | 'start' | 'declare' | 'cancel' | 'forfeit' | 'replace';
+type Dialog = null | 'start' | 'declare' | 'cancel' | 'forfeit' | 'replace' | 'reject';
 
 /** Admin actions for the active match. Which buttons appear depends on the match status. */
 export function MatchControls({ state, onChanged }: { state: TableState; onChanged: () => void }) {
@@ -47,7 +47,7 @@ export function MatchControls({ state, onChanged }: { state: TableState; onChang
         <Alert tone={m.status === 'DISPUTED' ? 'warning' : 'info'}>
           <strong>{report.reportedBy.name}</strong> reported: {teamNames(report.winnerSide === 'A' ? m.teamA : m.teamB)} won
           {report.scores ? ` (${report.scores.teamA}–${report.scores.teamB})` : ''}.
-          {m.status === 'DISPUTED' ? ' The other team disputed it – please declare the winner.' : ' Waiting for the other team to confirm.'}
+          {m.status === 'DISPUTED' ? ' The result is disputed – please declare the winner.' : ' Please confirm it, reject it, or declare the correct winner.'}
         </Alert>
       )}
       {m.status === 'PAUSED' && withdrawn.length > 0 && (
@@ -61,9 +61,19 @@ export function MatchControls({ state, onChanged }: { state: TableState; onChang
             ▶ Start now
           </Button>
         )}
+        {m.status === 'RESULT_PENDING' && report && (
+          <>
+            <Button onClick={() => void run('confirm', () => adminApi.confirmResult(m.id, m.version), 'Result confirmed')} loading={busy === 'confirm'}>
+              ✓ Confirm result
+            </Button>
+            <Button variant="secondary" onClick={() => setDialog('reject')} loading={busy === 'reject'}>
+              ✗ Reject
+            </Button>
+          </>
+        )}
         {canDeclare && (
-          <Button onClick={openDeclare} loading={busy === 'declare'}>
-            🏆 Declare winner
+          <Button variant={m.status === 'RESULT_PENDING' ? 'secondary' : 'primary'} onClick={openDeclare} loading={busy === 'declare'}>
+            🏆 {m.status === 'RESULT_PENDING' ? 'Declare a different result' : 'Declare winner'}
           </Button>
         )}
         {m.status === 'PAUSED' && withdrawn.length > 0 && (
@@ -89,6 +99,18 @@ export function MatchControls({ state, onChanged }: { state: TableState; onChang
           Cancel match
         </Button>
       </div>
+
+      <ConfirmDialog
+        open={dialog === 'reject'}
+        title="Reject the reported result?"
+        confirmLabel="Reject"
+        tone="danger"
+        loading={busy === 'reject'}
+        onCancel={close}
+        onConfirm={() => void done(run('reject', () => adminApi.rejectResult(m.id, m.version), 'Result rejected – the players will report again'))}
+      >
+        <p>The match goes back to “playing” and the players are asked to report the result again.</p>
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={dialog === 'start'}

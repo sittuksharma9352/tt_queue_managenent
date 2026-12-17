@@ -44,8 +44,8 @@ export function client(app: Express, deps: EngineDeps) {
     me: async (u: TestUser) => (await request(app).get('/api/queue/me').set(auth(u)).expect(200)).body.me,
     state: async (u: TestUser) => (await request(app).get('/api/queue/state').set(auth(u)).expect(200)).body,
     report: (u: TestUser, matchId: string, body: object) => request(app).post(`/api/matches/${matchId}/report`).set(auth(u)).send(body),
-    confirm: (u: TestUser, matchId: string) => request(app).post(`/api/matches/${matchId}/confirm`).set(auth(u)),
-    reject: (u: TestUser, matchId: string) => request(app).post(`/api/matches/${matchId}/reject`).set(auth(u)),
+    /** Old player endpoints, removed: results are confirmed by admins only. */
+    playerConfirm: (u: TestUser, matchId: string) => request(app).post(`/api/matches/${matchId}/confirm`).set(auth(u)),
     admin: (u: TestUser, method: 'get' | 'post' | 'patch', path: string, body?: object) => {
       const r = request(app)[method](`/api/admin${path}`).set(auth(u));
       return body ? r.send(body) : r;

@@ -77,7 +77,7 @@ function ReportResult({ match, onChanged }: { match: MyMatch; onChanged: () => v
       const scores =
         my !== null && th !== null ? (match.mySide === 'A' ? { teamA: my, teamB: th } : { teamA: th, teamB: my }) : null;
       await api.post(`/matches/${match.id}/report`, { winnerSide: winner, scores });
-      toast.show('Result sent. Waiting for the other team to confirm.', 'success');
+      toast.show('Result sent. Waiting for an admin to confirm.', 'success');
       setWinner(null);
       onChanged();
     } catch (err) {
@@ -105,7 +105,7 @@ function ReportResult({ match, onChanged }: { match: MyMatch; onChanged: () => v
         onCancel={() => setWinner(null)}
         onConfirm={() => void submit()}
       >
-        <p>The other team will be asked to confirm. Scores are optional.</p>
+        <p>An admin will confirm the result. Scores are optional.</p>
         <div className="mt-3 grid grid-cols-2 gap-3">
           <label className="text-xs font-medium text-gray-600">
             Your points
@@ -121,37 +121,24 @@ function ReportResult({ match, onChanged }: { match: MyMatch; onChanged: () => v
   );
 }
 
-function RespondToResult({ match, onChanged }: { match: MyMatch; onChanged: () => void }) {
-  const toast = useToast();
-  const [busy, setBusy] = useState<'confirm' | 'reject' | null>(null);
-  const report = match.resultReport!;
-  const theyClaimWin = report.winnerSide !== match.mySide;
-  const act = async (kind: 'confirm' | 'reject') => {
-    setBusy(kind);
-    try {
-      await api.post(`/matches/${match.id}/${kind}`);
-      toast.show(kind === 'confirm' ? 'Result confirmed.' : 'Result disputed. An admin will decide.', kind === 'confirm' ? 'success' : 'warning');
-      onChanged();
-    } catch (err) {
-      toast.show(errorMessage(err), 'error');
-    } finally {
-      setBusy(null);
-    }
-  };
+/** Everyone in the match sees what was reported; only an admin can confirm or reject it. */
+function PendingResult({ match }: { match: MyMatch }) {
+  const report = match.resultReport;
+  const weWon = report?.winnerSide === match.mySide;
+  const score = report?.scores
+    ? match.mySide === 'A'
+      ? `${report.scores.teamA}–${report.scores.teamB}`
+      : `${report.scores.teamB}–${report.scores.teamA}`
+    : null;
   return (
-    <div className="space-y-3 rounded-xl bg-amber-50 p-4 ring-1 ring-amber-200">
-      <p className="font-semibold text-amber-900">
-        The other team reported: {theyClaimWin ? 'they won' : 'your team won'}
-        {report.scores ? ` (${report.scores.teamA}–${report.scores.teamB})` : ''}. Is that correct?
-      </p>
-      <div className="grid grid-cols-2 gap-2">
-        <Button onClick={() => void act('confirm')} loading={busy === 'confirm'} disabled={busy !== null}>
-          Yes, confirm
-        </Button>
-        <Button variant="danger" onClick={() => void act('reject')} loading={busy === 'reject'} disabled={busy !== null}>
-          No, dispute
-        </Button>
-      </div>
+    <div className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
+      <p className="font-semibold">⏳ Waiting for an admin to confirm the result</p>
+      {report && (
+        <p className="mt-1">
+          Reported: {weWon ? 'your team won' : 'the other team won'}
+          {score ? ` (${score})` : ''}.
+        </p>
+      )}
     </div>
   );
 }
@@ -173,10 +160,7 @@ export function MatchPanel({ match, me, onChanged }: Props) {
 
       {match.status === 'READY' && <CheckIn match={match} onChanged={onChanged} />}
       {match.status === 'IN_PROGRESS' && <ReportResult match={match} onChanged={onChanged} />}
-      {match.status === 'RESULT_PENDING' && match.canRespondToResult && <RespondToResult match={match} onChanged={onChanged} />}
-      {match.status === 'RESULT_PENDING' && !match.canRespondToResult && (
-        <p className="rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-700 ring-1 ring-gray-200">⏳ Result sent. Waiting for the other team to confirm.</p>
-      )}
+      {match.status === 'RESULT_PENDING' && <PendingResult match={match} />}
       {match.status === 'PAUSED' && (
         <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800 ring-1 ring-red-200">⏸ A player left during the match. An admin will decide how to continue.</p>
       )}

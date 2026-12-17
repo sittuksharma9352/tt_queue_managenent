@@ -217,7 +217,7 @@ export function AdminSettingsPage() {
             )}
             <Toggle label="Re-queue retired champions" description="Champions who hit the streak limit go back to the end of the queue." checked={form.requeueRetiredChampions} onChange={(v) => set('requeueRetiredChampions', v)} />
             <Toggle label="Re-queue losers automatically" description="Losing players rejoin the end of the queue without scanning again." checked={form.autoRequeueLosers} onChange={(v) => set('autoRequeueLosers', v)} />
-            <Toggle label="Opponents must confirm results" description="Off: a reported result counts immediately." checked={form.requireResultConfirmation} onChange={(v) => set('requireResultConfirmation', v)} />
+            <Toggle label="Admin must confirm results" description="A reported result waits for an admin to confirm it. Off: it counts immediately." checked={form.requireResultConfirmation} onChange={(v) => set('requireResultConfirmation', v)} />
             <Toggle label="Allow admins to re-pair players" checked={form.allowManualAssignment} onChange={(v) => set('allowManualAssignment', v)} />
           </div>
         </Card>

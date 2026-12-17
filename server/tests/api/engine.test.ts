@@ -41,7 +41,7 @@ async function checkInAll(players: TestUser[]) {
   }
 }
 
-/** Plays the current match to completion with `winner` winning (report + opponent confirms). */
+/** Plays the current match to completion with `winner` winning (player reports, admin confirms). */
 async function playMatch(players: TestUser[], winner: 'A' | 'B') {
   if ((await api.state(admin)).currentMatch.status === 'READY') await checkInAll(players);
   const m = (await api.state(admin)).currentMatch;
@@ -50,7 +50,7 @@ async function playMatch(players: TestUser[], winner: 'A' | 'B') {
   await api
     .report(byId(m.teamA[0].id), m.id, { winnerSide: winner, scores: winner === 'A' ? { teamA: 11, teamB: 7 } : { teamA: 5, teamB: 11 } })
     .expect(200);
-  await api.confirm(byId(m.teamB[0].id), m.id).expect(200);
+  await api.admin(admin, 'post', `/matches/${m.id}/confirm-result`, {}).expect(200);
   return m;
 }
 
@@ -258,19 +258,55 @@ describe('winner stays', () => {
   });
 });
 
-describe('result confirmation and disputes', () => {
-  it('teammates cannot confirm; the opponent can reject → disputed → admin declares', async () => {
+describe('result confirmation (admins only)', () => {
+  it('a reported result waits for an admin; players (incl. opponents) cannot confirm', async () => {
     const players = await createPlayers(ctx.config, pNames(4));
     await joinInOrder(players);
     await checkInAll(players);
     const m = (await api.state(admin)).currentMatch;
     await api.report(players[0]!, m.id, { winnerSide: 'A', scores: { teamA: 3, teamB: 11 } }).expect(400);
+    await api.report(players[0]!, m.id, { winnerSide: 'A', scores: { teamA: 11, teamB: 8 } }).expect(200);
+    await api.playerConfirm(players[2]!, m.id).expect(404); // the old opponent endpoint is gone
+    await api.admin(players[2]!, 'post', `/matches/${m.id}/confirm-result`, {}).expect(403); // a player is not an admin
+    expect((await api.me(players[2]!)).match.resultReport).toMatchObject({ winnerSide: 'A', reportedBySide: 'A' });
+    expect((await api.state(admin)).currentMatch.status).toBe('RESULT_PENDING');
+
+    await api.admin(admin, 'post', `/matches/${m.id}/confirm-result`, {}).expect(200);
+    const after = await api.state(admin);
+    expect(names(after.champions.players)).toEqual(['P1', 'P2']);
+    expect(after.recentResults[0]).toMatchObject({ winnerSide: 'A', scores: { teamA: 11, teamB: 8 } });
+    await api.admin(admin, 'post', `/matches/${m.id}/confirm-result`, {}).expect(409);
+
+    // Activity log details show player names, not team letters.
+    const logs = (await api.admin(admin, 'get', '/activity-logs?action=MATCH_RESULT_REPORTED').expect(200)).body.items;
+    expect(logs[0].newState).toEqual({ winner: 'P1_AND_P2', scores: { P1_AND_P2: 11, P3_AND_P4: 8 } });
+  });
+
+  it('admin rejects: the match is back in play, the players report again', async () => {
+    const players = await createPlayers(ctx.config, pNames(4));
+    await joinInOrder(players);
+    await checkInAll(players);
+    const m = (await api.state(admin)).currentMatch;
     await api.report(players[0]!, m.id, { winnerSide: 'A' }).expect(200);
-    await api.confirm(players[1]!, m.id).expect(403);
-    await api.reject(players[2]!, m.id).expect(200);
-    expect((await api.state(admin)).currentMatch.status).toBe('DISPUTED');
-    await api.admin(admin, 'post', `/matches/${m.id}/declare-winner`, { winnerSide: 'B' }).expect(200);
-    expect(names((await api.state(admin)).champions.players)).toEqual(['P3', 'P4']);
+    await api.admin(admin, 'post', `/matches/${m.id}/reject-result`, {}).expect(200);
+    const back = (await api.state(admin)).currentMatch;
+    expect(back.status).toBe('IN_PROGRESS');
+    expect(back.resultReport).toBeNull();
+    expect(await ActivityLogModel.countDocuments({ action: 'MATCH_RESULT_REJECTED' })).toBe(1);
+    await api.admin(admin, 'post', `/matches/${m.id}/confirm-result`, {}).expect(409); // nothing pending now
+
+    await api.report(players[2]!, m.id, { winnerSide: 'B' }).expect(200);
+    await api.admin(admin, 'post', `/matches/${m.id}/declare-winner`, { winnerSide: 'A' }).expect(200); // admin may still decide differently
+    expect(names((await api.state(admin)).champions.players)).toEqual(['P1', 'P2']);
+  });
+
+  it('confirm uses the version the admin saw (stale → 409)', async () => {
+    const players = await createPlayers(ctx.config, pNames(4));
+    await joinInOrder(players);
+    await checkInAll(players);
+    const m = (await api.state(admin)).currentMatch;
+    await api.report(players[0]!, m.id, { winnerSide: 'A' }).expect(200);
+    await api.admin(admin, 'post', `/matches/${m.id}/confirm-result`, { version: m.version }).expect(409);
   });
 
   it('players outside the match cannot report', async () => {
@@ -450,7 +486,7 @@ describe('admin control, concurrency and recovery', () => {
     expect(before.currentMatch.status).toBe('IN_PROGRESS');
     await runMaintenance(restarted.deps); // recovery pass must not disturb a running match
     await api2.report(players[0]!, before.currentMatch.id, { winnerSide: 'A' }).expect(200);
-    await api2.confirm(players[2]!, before.currentMatch.id).expect(200);
+    await api2.admin(admin, 'post', `/matches/${before.currentMatch.id}/confirm-result`, {}).expect(200);
     expect(names((await api2.state(admin)).currentMatch.teamB)).toEqual(['P5', 'P6']);
   });
 

@@ -13,16 +13,6 @@ export function createMatchController(deps: EngineDeps) {
     res.json({ ...result, me: await viewService.getMyStatus(deps, req.user!.id) });
   };
 
-  const confirm: RequestHandler = async (req, res) => {
-    const result = await matchService.confirmResult(deps, req.user!.id, param(req.params.id));
-    res.json({ ...result, me: await viewService.getMyStatus(deps, req.user!.id) });
-  };
-
-  const reject: RequestHandler = async (req, res) => {
-    const result = await matchService.rejectResult(deps, req.user!.id, param(req.params.id));
-    res.json({ ...result, me: await viewService.getMyStatus(deps, req.user!.id) });
-  };
-
   const history: RequestHandler = async (req, res) => {
     const q = historyQuery.parse(req.query);
     res.json(await playerService.getMatchHistory({ page: q.page, limit: q.limit, userId: q.mine === 'true' ? req.user!.id : undefined }));
@@ -37,5 +27,5 @@ export function createMatchController(deps: EngineDeps) {
     res.json({ items: await playerService.getLeaderboard(10) });
   };
 
-  return { report, confirm, reject, history, profile, leaderboard };
+  return { report, history, profile, leaderboard };
 }

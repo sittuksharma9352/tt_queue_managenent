@@ -55,7 +55,7 @@ Tennis_management/
 | 4 | Singles → doubles | A solo champion is upgraded to doubles automatically when ≥3 players are waiting. Doubles → singles only by admin. |
 | 5 | Winner quits | The remaining winner keeps the table and gets the first unpaired waiting player as partner. |
 | 6 | No-show | Called players must check in within `checkInTimeoutSeconds` (default 120) or they are skipped (`NO_SHOW`). |
-| 7 | Result | A player reports the result, the opponent confirms. Rejection → `DISPUTED` → admin decides. Admin can always declare directly. |
+| 7 | Result | A player reports the result; an **admin** confirms it (players cannot confirm). Admin reject → back to `IN_PROGRESS`, players report again. Admin can always declare directly. With "Admin must confirm results" off, a report counts immediately. |
 | 8 | QR | `ROTATING` (token shown on public display, changes every 60 s) or `STATIC`, or both – configurable, default rotating. |
 | 9 | Daily reset | Session closes at `dailyResetTime`; all active entries become `EXPIRED`. |
 
@@ -84,10 +84,11 @@ Active statuses: `WAITING`, `CALLED`, `ON_TABLE`. A user may have **at most one*
 ## 5. Match state machine
 
 ```
-READY ──start──► IN_PROGRESS ──report──► RESULT_PENDING ──confirm──► COMPLETED
-  │                 │   ▲                    │
-  │                 │   └──resume── PAUSED ◄─┼── player quit during match
-  │                 │                 │      └─reject──► DISPUTED ──admin──► COMPLETED
+READY ──start──► IN_PROGRESS ──report──► RESULT_PENDING ──admin confirm──► COMPLETED
+  │                 │   ▲ ▲                  │
+  │                 │   │ └── admin reject ──┤   (players report again)
+  │                 │   └──resume── PAUSED ◄─┴── player quit during match
+  │                 │                 │      (DISPUTED: legacy state, admin declares)
   │                 └─admin declare───┼────────────────────────────────────► COMPLETED
   └───────────────── cancel (from any non-terminal state) ─────────────────► CANCELLED
                                       └─ forfeit ──────────────────────────► COMPLETED
@@ -149,7 +150,7 @@ only after commit. Admin match endpoints accept an optional `version` (the match
 | GET | `/api/queue/me` | player | position, partner, opponents, match status, stats |
 | GET | `/api/queue/state` | player | full live table state |
 | POST | `/api/matches/:id/report` `{winnerSide, scores?}` | player in match | report result |
-| POST | `/api/matches/:id/confirm` · `/reject` | opposing player | confirm / dispute |
+| POST | `/api/admin/matches/:id/confirm-result` · `/reject-result` | admin | accept the reported result / send the match back to playing |
 | GET | `/api/matches/history?mine=true` | player | match history |
 | GET | `/api/players/leaderboard` | player | top 10 by wins (name + public stats only) |
 | GET | `/api/players/:id` (`me`) | player | profile + stats |

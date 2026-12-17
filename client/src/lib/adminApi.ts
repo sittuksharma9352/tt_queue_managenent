@@ -10,6 +10,8 @@ export const adminApi = {
   startMatch: (id: string, version?: number) => post(`/admin/matches/${id}/start`, { version }),
   declareWinner: (id: string, body: { winnerSide: 'A' | 'B'; scores: { teamA: number; teamB: number } | null; version?: number }) =>
     post(`/admin/matches/${id}/declare-winner`, body),
+  confirmResult: (id: string, version?: number) => post(`/admin/matches/${id}/confirm-result`, { version }),
+  rejectResult: (id: string, version?: number) => post(`/admin/matches/${id}/reject-result`, { version }),
   cancelMatch: (id: string, reason: string, version?: number) => post(`/admin/matches/${id}/cancel`, { reason, version }),
   forfeit: (id: string, version?: number) => post(`/admin/matches/${id}/forfeit`, { version }),
   replacePlayer: (id: string, outUserId: string, inUserId: string, version?: number) =>

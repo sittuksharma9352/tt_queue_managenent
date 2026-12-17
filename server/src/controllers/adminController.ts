@@ -26,6 +26,14 @@ export function createAdminController(deps: EngineDeps, displayBaseUrl: string) 
     await matchService.adminDeclareWinner(deps, admin(req), id(req.params.id), req.body);
     res.json(await state());
   };
+  const confirmResult: RequestHandler = async (req, res) => {
+    await matchService.adminConfirmResult(deps, admin(req), id(req.params.id), req.body.version);
+    res.json(await state());
+  };
+  const rejectResult: RequestHandler = async (req, res) => {
+    await matchService.adminRejectResult(deps, admin(req), id(req.params.id), req.body.version);
+    res.json(await state());
+  };
   const cancelMatch: RequestHandler = async (req, res) => {
     await matchService.adminCancelMatch(deps, admin(req), id(req.params.id), req.body);
     res.json(await state());
@@ -124,6 +132,8 @@ export function createAdminController(deps: EngineDeps, displayBaseUrl: string) 
   return {
     startMatch,
     declareWinner,
+    confirmResult,
+    rejectResult,
     cancelMatch,
     forfeit,
     replacePlayer,

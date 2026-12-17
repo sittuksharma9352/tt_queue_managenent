@@ -23,11 +23,10 @@ import {
   waitingOf,
 } from './engine/state.js';
 
-const otherSide = (s: Side): Side => (s === 'A' ? 'B' : 'A');
 
 // ---------------------------------------------------------------- player actions
 
-/** A player reports the result. With confirmation enabled the opponent must confirm. */
+/** A player reports the result. With confirmation enabled an admin must confirm it (not the opponent). */
 export async function reportResult(
   deps: EngineDeps,
   userId: string,
@@ -64,58 +63,56 @@ export async function reportResult(
     } as never;
     await match.save();
 
-    const opponents = (otherSide(side) === 'A' ? ids(match.teamAPlayers) : ids(match.teamBPlayers)).filter((id) => entryOf(state, id));
     ctx.log({ action: 'MATCH_RESULT_REPORTED', userId, sessionId, matchId: match._id, performedBy: userId, newState: input });
     ctx.emit('match:result-reported', { matchId: String(match._id), matchNumber: match.matchNumber, winnerSide: input.winnerSide, scores: input.scores ?? null });
-    ctx.notify(opponents, `A result was reported for match #${match.matchNumber}. Please confirm or reject it.`, {
-      kind: 'CONFIRM_RESULT',
+    const score = input.scores ? ` (${input.scores.teamA}–${input.scores.teamB})` : '';
+    ctx.notifyAdmins(`Match #${match.matchNumber}: team ${input.winnerSide} reported a win${score}. Please confirm or reject it.`, {
+      kind: 'ADMIN_ACTION_REQUIRED',
       matchId: String(match._id),
     });
     return { status: 'RESULT_PENDING' };
   });
 }
 
-async function respondToReport(deps: EngineDeps, userId: string, matchId: string, accept: boolean) {
-  return runLocked(deps, 'require', async (ctx, sessionId) => {
+// ---------------------------------------------------------------- admin actions
+
+/** Admin accepts the result a player reported: the match completes with exactly that result. */
+export async function adminConfirmResult(deps: EngineDeps, adminId: string, matchId: string, version?: number) {
+  await runLocked(deps, 'require', async (ctx, sessionId) => {
     const state = await loadState(ctx, sessionId);
     const match = requireActiveMatch(state, matchId);
+    assertMatchVersion(match, version);
     const report = match.resultReport;
     if (match.status !== 'RESULT_PENDING' || !report) throw new HttpError(409, 'NO_PENDING_RESULT', 'There is no result waiting for confirmation');
-    const mySide = sideOf(match, userId);
-    const reporterSide = sideOf(match, String(report.reportedBy));
-    if (!mySide || !entryOf(state, userId)) throw HttpError.forbidden('Only players of this match can respond');
-    if (mySide === reporterSide) throw HttpError.forbidden('The opposing team must confirm the result');
-
-    if (accept) {
-      // Copy to a plain object: the subdocument has circular parent references.
-      const scores = report.scores ? { teamA: report.scores.teamA, teamB: report.scores.teamB } : null;
-      await completeActiveMatch(ctx, sessionId, report.winnerSide as Side, {
-        scores,
-        performedBy: userId,
-      });
-      await tryPlan(ctx, sessionId);
-      return { status: 'COMPLETED' };
-    }
-
-    assertMatchTransition('RESULT_PENDING', 'DISPUTED');
-    match.status = 'DISPUTED';
-    report.rejectedBy = oid(userId);
-    report.rejectedAt = ctx.now;
-    await match.save();
-    ctx.log({ action: 'MATCH_RESULT_REJECTED', userId, sessionId, matchId: match._id, performedBy: userId });
-    ctx.emit('match:disputed', { matchId: String(match._id), matchNumber: match.matchNumber });
-    ctx.notifyAdmins(`The result of match #${match.matchNumber} is disputed. Please declare the winner.`, {
-      kind: 'ADMIN_ACTION_REQUIRED',
-      matchId: String(match._id),
-    });
-    return { status: 'DISPUTED' };
+    // Copy to a plain object: the subdocument has circular parent references.
+    const scores = report.scores ? { teamA: report.scores.teamA, teamB: report.scores.teamB } : null;
+    await completeActiveMatch(ctx, sessionId, report.winnerSide as Side, { scores, performedBy: adminId });
+    await tryPlan(ctx, sessionId);
   });
 }
 
-export const confirmResult = (deps: EngineDeps, userId: string, matchId: string) => respondToReport(deps, userId, matchId, true);
-export const rejectResult = (deps: EngineDeps, userId: string, matchId: string) => respondToReport(deps, userId, matchId, false);
-
-// ---------------------------------------------------------------- admin actions
+/** Admin rejects a reported result: the match goes back to playing and the players report again. */
+export async function adminRejectResult(deps: EngineDeps, adminId: string, matchId: string, version?: number) {
+  await runLocked(deps, 'require', async (ctx, sessionId) => {
+    const state = await loadState(ctx, sessionId);
+    const match = requireActiveMatch(state, matchId);
+    assertMatchVersion(match, version);
+    const report = match.resultReport;
+    if (match.status !== 'RESULT_PENDING' || !report) throw new HttpError(409, 'NO_PENDING_RESULT', 'There is no result waiting for confirmation');
+    const rejected = { winnerSide: report.winnerSide, scores: report.scores ? { teamA: report.scores.teamA, teamB: report.scores.teamB } : null };
+    assertMatchTransition('RESULT_PENDING', 'IN_PROGRESS');
+    match.status = 'IN_PROGRESS';
+    match.resultReport = null as never;
+    await match.save();
+    ctx.log({ action: 'MATCH_RESULT_REJECTED', sessionId, matchId: match._id, performedBy: adminId, previousState: rejected });
+    ctx.emit('match:resumed', { matchId: String(match._id), matchNumber: match.matchNumber, reason: 'RESULT_REJECTED' });
+    const players = [...ids(match.teamAPlayers), ...ids(match.teamBPlayers)].filter((id) => entryOf(state, id));
+    ctx.notify(players, `An admin rejected the result reported for match #${match.matchNumber}. Keep playing and report it again.`, {
+      kind: 'MATCH',
+      matchId: String(match._id),
+    });
+  });
+}
 
 export async function adminStartMatch(deps: EngineDeps, adminId: string, matchId: string, version?: number) {
   await runLocked(deps, 'require', async (ctx, sessionId) => {

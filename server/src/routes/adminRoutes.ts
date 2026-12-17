@@ -25,6 +25,8 @@ export function createAdminRouter(deps: EngineDeps, authenticate: RequestHandler
 
   router.post('/matches/:id/start', validateBody(versionSchema), ctrl.startMatch);
   router.post('/matches/:id/declare-winner', validateBody(declareSchema), ctrl.declareWinner);
+  router.post('/matches/:id/confirm-result', validateBody(versionSchema), ctrl.confirmResult);
+  router.post('/matches/:id/reject-result', validateBody(versionSchema), ctrl.rejectResult);
   router.post('/matches/:id/cancel', validateBody(cancelSchema), ctrl.cancelMatch);
   router.post('/matches/:id/forfeit', validateBody(versionSchema), ctrl.forfeit);
   router.post('/matches/:id/replace-player', validateBody(replaceSchema), ctrl.replacePlayer);

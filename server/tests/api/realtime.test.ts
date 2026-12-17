@@ -139,12 +139,13 @@ describe('live updates', () => {
     for (const p of players) await api.checkIn(p).expect(200);
     expect((await started).matchId).toBe(m.id);
 
-    const confirmAsk = waitFor(await open(players[2]!.token), 'player:notification', (p) => p.kind === 'CONFIRM_RESULT');
+    const [admin] = await createPlayers(ctx.config, ['Admin'], 'ADMIN');
+    const adminAsk = waitFor(await open(admin!.token), 'player:notification', (p) => p.kind === 'ADMIN_ACTION_REQUIRED');
     await api.report(players[0]!, m.id, { winnerSide: 'A', scores: { teamA: 11, teamB: 9 } }).expect(200);
-    expect((await confirmAsk).matchId).toBe(m.id);
+    expect(await adminAsk).toMatchObject({ matchId: m.id, message: expect.stringMatching(/confirm/) });
 
     const winner = waitFor(watcher, 'winner:declared');
-    await api.confirm(players[2]!, m.id).expect(200);
+    await api.admin(admin!, 'post', `/matches/${m.id}/confirm-result`, {}).expect(200);
     expect(await winner).toMatchObject({ winnerSide: 'A', winners: ['P1', 'P2'], streak: 1 });
     await settle();
     expect(events.map((e) => e.name)).toEqual(expect.arrayContaining(['match:result-reported', 'match:completed', 'queue:updated']));

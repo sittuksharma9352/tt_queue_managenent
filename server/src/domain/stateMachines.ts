@@ -19,7 +19,8 @@ export const MATCH_TRANSITIONS: Readonly<Record<MatchStatus, readonly MatchStatu
   READY: ['IN_PROGRESS', 'CANCELLED'],
   IN_PROGRESS: ['RESULT_PENDING', 'PAUSED', 'COMPLETED', 'CANCELLED'],
   PAUSED: ['IN_PROGRESS', 'COMPLETED', 'CANCELLED'],
-  RESULT_PENDING: ['COMPLETED', 'DISPUTED', 'PAUSED', 'CANCELLED'],
+  // → IN_PROGRESS: an admin rejected the reported result; the players report again.
+  RESULT_PENDING: ['COMPLETED', 'IN_PROGRESS', 'DISPUTED', 'PAUSED', 'CANCELLED'],
   DISPUTED: ['COMPLETED', 'CANCELLED'],
   COMPLETED: [],
   CANCELLED: [],

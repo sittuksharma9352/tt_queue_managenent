@@ -57,7 +57,6 @@ export interface MyMatch {
   checkInDeadline: string | null;
   startedAt: string | null;
   resultReport: { winnerSide: Side; scores: Scores | null; reportedBySide: Side | null } | null;
-  canRespondToResult: boolean;
 }
 
 export type MyStatus =

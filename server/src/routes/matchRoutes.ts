@@ -10,8 +10,6 @@ export function createMatchRouter(deps: EngineDeps, authenticate: RequestHandler
   router.use(authenticate);
   router.get('/history', ctrl.history);
   router.post('/:id/report', validateBody(reportSchema), ctrl.report);
-  router.post('/:id/confirm', ctrl.confirm);
-  router.post('/:id/reject', ctrl.reject);
   return router;
 }
 
