@@ -1,0 +1,30 @@
+# Render Blueprint: one web service (API + Socket.IO + React app). Render provides HTTPS.
+# New → Blueprint → pick this repo. Fill in the "sync: false" values in the Render dashboard.
+services:
+  - type: web
+    name: tt-arena
+    runtime: docker
+    plan: starter            # always on: the free plan sleeps, which breaks the TV display and no-show timers
+    # Pick the region closest to your MongoDB Atlas cluster (e.g. singapore for Atlas ap-south-1/ap-southeast-1).
+    region: singapore
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DB_NAME
+        value: tt_arena
+      - key: CLIENT_ORIGIN        # your public URL, e.g. https://tt-arena.onrender.com
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: QR_SECRET
+        generateValue: true
+      - key: COOKIE_SAME_SITE
+        value: strict
+      - key: TRUST_PROXY
+        value: "1"

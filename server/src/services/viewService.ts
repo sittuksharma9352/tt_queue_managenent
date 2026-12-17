@@ -1,0 +1,207 @@
+import { getTeams } from '../domain/pairing.js';
+import type { EntryStatus, Side } from '../domain/types.js';
+import { GameSessionModel } from '../models/GameSession.js';
+import { MatchModel } from '../models/Match.js';
+import { QueueEntryModel } from '../models/QueueEntry.js';
+import { UserModel } from '../models/User.js';
+import type { EngineDeps } from './engine/context.js';
+import { getSettings } from './settingsService.js';
+
+/**
+ * Read models for dashboards. Plain reads (no lock): they may be a few ms behind a running
+ * transaction, and clients refetch on every `queue:updated` event anyway.
+ */
+
+interface PlayerRef {
+  id?: string;
+  name: string;
+}
+
+const str = (x: unknown) => String(x);
+
+async function nameMap(userIds: string[]): Promise<Map<string, string>> {
+  const unique = [...new Set(userIds)];
+  if (unique.length === 0) return new Map();
+  const users = await UserModel.find({ _id: { $in: unique } }).select('name').lean();
+  return new Map(users.map((u) => [String(u._id), u.name]));
+}
+
+export async function getTableView(deps: EngineDeps, opts: { includeIds: boolean }) {
+  const settings = await getSettings();
+  const timeoutSec = settings.queueConfiguration?.checkInTimeoutSeconds ?? 120;
+  const gs = await GameSessionModel.findOne({ tableId: deps.tableId, status: 'OPEN' }).lean();
+
+  const recent = await MatchModel.find({ status: 'COMPLETED' }).sort({ completedAt: -1 }).limit(5).lean();
+  const [entries, match] = gs
+    ? await Promise.all([
+        QueueEntryModel.find({ sessionId: gs._id, active: true }).lean(),
+        MatchModel.findOne({ sessionId: gs._id, active: true }).lean(),
+      ])
+    : [[], null];
+
+  const names = await nameMap([
+    ...entries.map((e) => str(e.userId)),
+    ...(match ? [...match.teamAPlayers, ...match.teamBPlayers].map(str) : []),
+    ...recent.flatMap((m) => [...m.teamAPlayers, ...m.teamBPlayers].map(str)),
+    ...(gs?.currentPlayers ?? []).map(str),
+  ]);
+  const ref = (id: string): PlayerRef => (opts.includeIds ? { id, name: names.get(id) ?? 'Player' } : { name: names.get(id) ?? 'Player' });
+
+  const waiting = entries
+    .filter((e) => e.status === 'WAITING')
+    .map((e) => ({ userId: str(e.userId), queueNumber: e.queueNumber, partnerId: e.partnerId ? str(e.partnerId) : null }));
+  const { teams, unpaired } = getTeams(waiting);
+  const groups = [
+    ...teams.map((t) => ({ priority: t.priority, players: t.players, complete: true })),
+    ...unpaired.map((p) => ({ priority: p.queueNumber, players: [p], complete: false })),
+  ].sort((a, b) => a.priority - b.priority);
+
+  const upcoming = groups.map((g, i) => ({
+    position: i + 1,
+    complete: g.complete,
+    players: g.players.map((p) => ({ ...ref(p.userId), queueNumber: p.queueNumber })),
+  }));
+
+  const currentMatch = match
+    ? {
+        ...(opts.includeIds ? { id: str(match._id), version: match.__v } : {}),
+        matchNumber: match.matchNumber,
+        matchType: match.matchType,
+        status: match.status,
+        championSide: (match.championSide as Side | null) ?? null,
+        teamA: match.teamAPlayers.map((id) => ref(str(id))),
+        teamB: match.teamBPlayers.map((id) => ref(str(id))),
+        checkedIn: match.checkIns.map((id) => ref(str(id))),
+        readyAt: match.readyAt,
+        checkInDeadline: match.status === 'READY' && match.readyAt ? new Date(match.readyAt.getTime() + timeoutSec * 1000) : null,
+        startedAt: match.startedAt,
+        pauseReason: match.pauseReason,
+        ...(opts.includeIds
+          ? {
+              withdrawn: match.withdrawnPlayers.map((id) => ref(str(id))),
+              resultReport: match.resultReport
+                ? {
+                    reportedBy: ref(str(match.resultReport.reportedBy)),
+                    winnerSide: match.resultReport.winnerSide,
+                    scores: match.resultReport.scores ? { teamA: match.resultReport.scores.teamA, teamB: match.resultReport.scores.teamB } : null,
+                    reportedAt: match.resultReport.reportedAt,
+                  }
+                : null,
+            }
+          : {}),
+      }
+    : null;
+
+  const champions =
+    gs && gs.currentPlayers.length > 0
+      ? { players: gs.currentPlayers.map((id) => ref(str(id))), format: gs.championFormat, streak: gs.championStreak }
+      : null;
+
+  return {
+    session: gs ? { status: gs.status, openedAt: gs.openedAt } : null,
+    currentMatch,
+    champions,
+    nextUp: upcoming.filter((g) => g.complete).slice(0, 1)[0] ?? null,
+    upcoming,
+    waitingCount: waiting.length,
+    recentResults: recent.map((m) => ({
+      matchNumber: m.matchNumber,
+      matchType: m.matchType,
+      teamA: m.teamAPlayers.map((id) => ref(str(id))),
+      teamB: m.teamBPlayers.map((id) => ref(str(id))),
+      winnerSide: m.winnerSide,
+      scores: m.scores ?? null,
+      forfeit: m.forfeit,
+      completedAt: m.completedAt,
+      durationSeconds: m.durationSeconds,
+    })),
+    settings: {
+      allowSingles: settings.allowSingles,
+      allowManualAssignment: settings.allowManualAssignment,
+      winnerStreakLimit: settings.winnerStreakLimit ?? null,
+      checkInTimeoutSeconds: timeoutSec,
+    },
+    serverTime: deps.now(),
+  };
+}
+
+/** Everything a player needs on their dashboard: position, partner, opponents, match status. */
+export async function getMyStatus(deps: EngineDeps, userId: string) {
+  const entry = await QueueEntryModel.findOne({ userId, active: true }).lean();
+  const user = await UserModel.findById(userId).select('totalWins totalMatches currentStreak bestStreak').lean();
+  const stats = {
+    totalWins: user?.totalWins ?? 0,
+    totalMatches: user?.totalMatches ?? 0,
+    currentStreak: user?.currentStreak ?? 0,
+    bestStreak: user?.bestStreak ?? 0,
+  };
+  if (!entry) return { status: 'NOT_IN_QUEUE' as const, stats };
+
+  const settings = await getSettings();
+  const timeoutSec = settings.queueConfiguration?.checkInTimeoutSeconds ?? 120;
+  const [gs, match, waitingRaw] = await Promise.all([
+    GameSessionModel.findById(entry.sessionId).lean(),
+    MatchModel.findOne({ sessionId: entry.sessionId, active: true }).lean(),
+    QueueEntryModel.find({ sessionId: entry.sessionId, active: true, status: 'WAITING' }).lean(),
+  ]);
+
+  const inMatch = !!match && [...match.teamAPlayers, ...match.teamBPlayers].map(str).includes(userId);
+  const names = await nameMap([
+    ...(entry.partnerId ? [str(entry.partnerId)] : []),
+    ...(match ? [...match.teamAPlayers, ...match.teamBPlayers].map(str) : []),
+  ]);
+  const ref = (id: string) => ({ id, name: names.get(id) ?? 'Player' });
+
+  let position: number | null = null;
+  let groupsAhead: number | null = null;
+  if (entry.status === 'WAITING') {
+    const waiting = waitingRaw.map((e) => ({ userId: str(e.userId), queueNumber: e.queueNumber, partnerId: e.partnerId ? str(e.partnerId) : null }));
+    const { teams, unpaired } = getTeams(waiting);
+    const groups = [
+      ...teams.map((t) => ({ priority: t.priority, members: t.players.map((p) => p.userId) })),
+      ...unpaired.map((p) => ({ priority: p.queueNumber, members: [p.userId] })),
+    ].sort((a, b) => a.priority - b.priority);
+    const idx = groups.findIndex((g) => g.members.includes(userId));
+    position = idx + 1;
+    groupsAhead = idx;
+  }
+
+  let matchView = null;
+  if (match && inMatch) {
+    const mySide: Side = match.teamAPlayers.map(str).includes(userId) ? 'A' : 'B';
+    const mine = (mySide === 'A' ? match.teamAPlayers : match.teamBPlayers).map(str);
+    const theirs = (mySide === 'A' ? match.teamBPlayers : match.teamAPlayers).map(str);
+    const report = match.resultReport;
+    const reporterSide = report ? (match.teamAPlayers.map(str).includes(str(report.reportedBy)) ? 'A' : 'B') : null;
+    matchView = {
+      id: str(match._id),
+      version: match.__v,
+      matchNumber: match.matchNumber,
+      matchType: match.matchType,
+      status: match.status,
+      mySide,
+      isChampionSide: match.championSide === mySide,
+      teammates: mine.filter((id) => id !== userId).map(ref),
+      opponents: theirs.map(ref),
+      checkedIn: match.checkIns.map(str).includes(userId),
+      checkInDeadline: match.status === 'READY' && match.readyAt ? new Date(match.readyAt.getTime() + timeoutSec * 1000) : null,
+      startedAt: match.startedAt,
+      resultReport: report ? { winnerSide: report.winnerSide, scores: report.scores ?? null, reportedBySide: reporterSide } : null,
+      canRespondToResult: match.status === 'RESULT_PENDING' && reporterSide !== null && reporterSide !== mySide,
+    };
+  }
+
+  const isChampion = !!gs && gs.currentPlayers.map(str).includes(userId);
+  return {
+    status: entry.status as EntryStatus,
+    queueNumber: entry.queueNumber,
+    joinedAt: entry.joinedAt,
+    position,
+    groupsAhead,
+    partner: matchView ? (matchView.teammates[0] ?? null) : entry.partnerId ? ref(str(entry.partnerId)) : null,
+    match: matchView,
+    isChampion,
+    championStreak: isChampion ? gs!.championStreak : 0,
+    stats,
+  };
+}
