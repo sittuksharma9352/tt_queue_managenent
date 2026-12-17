@@ -4,8 +4,10 @@ services:
   - type: web
     name: tt-arena
     runtime: docker
-    plan: starter            # always on: the free plan sleeps, which breaks the TV display and no-show timers
-    # Pick the region closest to your MongoDB Atlas cluster (e.g. singapore for Atlas ap-south-1/ap-southeast-1).
+    # free: sleeps after 15 min without visitors (TV display, check-in timers and the daily reset
+    # pause until the next request; on wake-up the server catches up). Use "starter" for always-on.
+    plan: free
+    # Closest Render region to the Atlas cluster (AWS Mumbai, ap-south-1).
     region: singapore
     healthCheckPath: /api/health
     autoDeploy: true
