@@ -50,7 +50,7 @@ Tennis_management/
 | # | Topic | Rule |
 |---|-------|------|
 | 1 | Pairing | Players are paired **while waiting** (stable pairs). A pair's priority = the smaller queue number of its two members. |
-| 2 | Losers | Leave the table. They must scan again, unless `autoRequeueLosers` is enabled (default **off**). |
+| 2 | Losers | Go straight back to the **end of the queue** (default, `autoRequeueLosers` on), together, so the table never runs dry. An admin can turn this off; then losers must scan again. |
 | 3 | Streak limit | Disabled by default. When reached, champions retire; they are re-queued at the end if `requeueRetiredChampions` (default **on**). |
 | 4 | Singles → doubles | A solo champion is upgraded to doubles automatically when ≥3 players are waiting. Doubles → singles only by admin. |
 | 5 | Winner quits | The remaining winner keeps the table and gets the first unpaired waiting player as partner. |

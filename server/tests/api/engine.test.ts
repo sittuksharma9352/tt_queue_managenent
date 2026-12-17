@@ -24,6 +24,11 @@ beforeEach(async () => {
 
 type Ref = { id: string; name: string };
 
+/** Turns off "re-queue losers" (on by default): losers then leave the queue and must scan again. */
+async function losersLeave() {
+  await SettingsModel.updateOne({ key: 'global' }, { $set: { 'queueConfiguration.autoRequeueLosers': false } }, { upsert: true });
+}
+
 async function joinInOrder(players: TestUser[]) {
   for (const p of players) {
     const r = await api.join(p);
@@ -199,7 +204,36 @@ describe('FIFO allocation and match formation', () => {
   });
 });
 
+describe('losers go back to the queue (default)', () => {
+  it('losers rejoin the end of the queue on their own, so the table never runs dry', async () => {
+    const players = await createPlayers(ctx.config, pNames(6));
+    await joinInOrder(players);
+    await playMatch(players, 'A'); // P1+P2 beat P3+P4; P5+P6 challenge next
+    let state = await api.state(admin);
+    expect(names(state.currentMatch.teamB)).toEqual(['P5', 'P6']);
+    expect(state.upcoming.flatMap((g: { players: Ref[] }) => names(g.players))).toEqual(['P3', 'P4']); // back at the end, together
+    expect((await api.me(players[2]!)).status).toBe('WAITING');
+
+    await playMatch(players, 'B'); // P5+P6 win; P1+P2 go back to the queue behind P3+P4
+    state = await api.state(admin);
+    expect(names(state.currentMatch.teamA)).toEqual(['P5', 'P6']);
+    expect(names(state.currentMatch.teamB)).toEqual(['P3', 'P4']);
+    expect(state.upcoming.flatMap((g: { players: Ref[] }) => names(g.players))).toEqual(['P1', 'P2']);
+  });
+
+  it('with only 4 players the losers play the champions again right away', async () => {
+    const players = await createPlayers(ctx.config, pNames(4));
+    await joinInOrder(players);
+    await playMatch(players, 'A');
+    const state = await api.state(admin);
+    expect(state.currentMatch).toMatchObject({ status: 'READY' });
+    expect(names(state.currentMatch.teamB)).toEqual(['P3', 'P4']);
+  });
+});
+
 describe('winner stays', () => {
+  beforeEach(losersLeave);
+
   it('winners keep the table, losers leave, the next pair challenges; streak and stats tracked', async () => {
     const players = await createPlayers(ctx.config, pNames(8));
     await joinInOrder(players);
@@ -238,7 +272,7 @@ describe('winner stays', () => {
   });
 
   it('streak limit retires the champions to the end of the queue', async () => {
-    await SettingsModel.create({ key: 'global', winnerStreakLimit: 1 });
+    await SettingsModel.updateOne({ key: 'global' }, { $set: { winnerStreakLimit: 1 } }, { upsert: true });
     const players = await createPlayers(ctx.config, pNames(6));
     await joinInOrder(players);
     await playMatch(players, 'A');
@@ -394,6 +428,7 @@ describe('quit handling', () => {
   });
 
   it('a winning player quits after the match: partner keeps the table (doubles) and gets a new partner', async () => {
+    await losersLeave();
     const players = await createPlayers(ctx.config, pNames(9));
     await joinInOrder(players.slice(0, 6));
     await playMatch(players, 'A'); // P1+P2 beat P3+P4, now vs P5+P6

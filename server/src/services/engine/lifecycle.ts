@@ -147,7 +147,7 @@ export async function completeActiveMatch(
   const qc = state.settings.queueConfiguration;
   const outcome = applyMatchResult(snap, winnerSide, state.gs.championStreak ?? 0, {
     winnerStreakLimit: state.settings.winnerStreakLimit ?? null,
-    autoRequeueLosers: qc?.autoRequeueLosers ?? false,
+    autoRequeueLosers: qc?.autoRequeueLosers ?? true,
     requeueRetiredChampions: qc?.requeueRetiredChampions ?? true,
   });
   const isActive = (id: string) => !!entryOf(state, id);

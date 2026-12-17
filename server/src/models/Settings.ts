@@ -6,7 +6,8 @@ export type QrMode = (typeof QR_MODES)[number];
 
 const queueConfigurationSchema = new Schema(
   {
-    autoRequeueLosers: { type: Boolean, default: false },
+    // Losers go straight back to the end of the queue (no need to scan again).
+    autoRequeueLosers: { type: Boolean, default: true },
     requeueRetiredChampions: { type: Boolean, default: true },
     checkInTimeoutSeconds: { type: Number, default: 120, min: 30, max: 900 },
     requireResultConfirmation: { type: Boolean, default: true },
