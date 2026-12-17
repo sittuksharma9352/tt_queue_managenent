@@ -5,6 +5,7 @@ import { validateBody } from '../middleware/validate.js';
 import type { EngineDeps } from '../services/engine/context.js';
 import {
   cancelSchema,
+  controllerSchema,
   declareSchema,
   reassignSchema,
   replaceSchema,
@@ -35,6 +36,7 @@ export function createAdminRouter(deps: EngineDeps, authenticate: RequestHandler
   router.post('/queue/remove', validateBody(userIdSchema), ctrl.removeFromQueue);
   router.post('/queue/reassign', validateBody(reassignSchema), ctrl.reassign);
   router.post('/session/close', ctrl.closeSession);
+  router.post('/controller', validateBody(controllerSchema), ctrl.setController);
 
   router.get('/settings', ctrl.getSettings);
   router.patch('/settings', validateBody(settingsUpdateSchema), ctrl.updateSettings);

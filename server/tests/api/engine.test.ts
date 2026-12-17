@@ -316,6 +316,52 @@ describe('winner stays', () => {
   });
 });
 
+describe('match controller', () => {
+  it('an admin picks a queued player who may only decide results, never touch the queue', async () => {
+    const players = await createPlayers(ctx.config, pNames(7));
+    await joinInOrder(players.slice(0, 6)); // P1+P2 vs P3+P4, P5+P6 waiting; P7 not in the queue
+    await checkInAll(players);
+    const m = (await api.state(admin)).currentMatch;
+
+    await api.admin(admin, 'post', '/controller', { userId: players[6]!.id }).expect(409); // not in the queue
+    await api.admin(admin, 'post', '/controller', { userId: players[4]!.id }).expect(200);
+    expect((await api.state(players[0]!)).controller).toMatchObject({ name: 'P5' });
+    expect((await api.me(players[4]!)).isController).toBe(true);
+    expect((await api.me(players[5]!)).isController).toBe(false);
+    const pub = (await api.get(null, '/api/public/state').expect(200)).body;
+    expect(pub.controller).toEqual({ name: 'P5' }); // names only in public
+
+    // No queue or admin rights.
+    await api.admin(players[4]!, 'post', '/queue/add', { userId: players[6]!.id }).expect(403);
+    await api.admin(players[4]!, 'post', `/matches/${m.id}/cancel`, { reason: 'x' }).expect(403);
+    await api.admin(players[4]!, 'post', '/controller', { userId: players[5]!.id }).expect(403);
+
+    await api.report(players[0]!, m.id, { winnerSide: 'A' }).expect(200);
+    await api.control(players[5]!, `/matches/${m.id}/confirm-result`).expect(403); // not the controller
+    await api.control(players[4]!, `/matches/${m.id}/confirm-result`).expect(200);
+    expect(names((await api.state(admin)).champions.players)).toEqual(['P1', 'P2']);
+    const log = await ActivityLogModel.findOne({ action: 'MATCH_COMPLETED' }).lean();
+    expect(String(log!.performedBy)).toBe(players[4]!.id);
+
+    // P5 is now playing (P1+P2 vs P5+P6) and can still declare a winner.
+    await checkInAll(players);
+    const m2 = (await api.state(admin)).currentMatch;
+    expect(names(m2.teamB)).toEqual(['P5', 'P6']);
+    await api.control(players[4]!, `/matches/${m2.id}/declare-winner`, { winnerSide: 'B' }).expect(200);
+
+    // Leaving the queue ends the role.
+    await api.quit(players[4]!).expect(200);
+    expect((await api.state(admin)).controller).toBeNull();
+    const m3 = (await api.state(admin)).currentMatch;
+    await api.control(players[4]!, `/matches/${m3.id}/declare-winner`, { winnerSide: 'A' }).expect(403);
+
+    // The admin can remove a controller.
+    await api.admin(admin, 'post', '/controller', { userId: players[5]!.id }).expect(200);
+    await api.admin(admin, 'post', '/controller', { userId: null }).expect(200);
+    expect((await api.state(admin)).controller).toBeNull();
+  });
+});
+
 describe('result confirmation (admins only)', () => {
   it('a reported result waits for an admin; players (incl. opponents) cannot confirm', async () => {
     const players = await createPlayers(ctx.config, pNames(4));

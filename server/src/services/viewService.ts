@@ -5,6 +5,7 @@ import { MatchModel } from '../models/Match.js';
 import { QueueEntryModel } from '../models/QueueEntry.js';
 import { UserModel } from '../models/User.js';
 import type { EngineDeps } from './engine/context.js';
+import { getController } from './controllerService.js';
 import { getSettings } from './settingsService.js';
 
 /**
@@ -97,8 +98,10 @@ export async function getTableView(deps: EngineDeps, opts: { includeIds: boolean
       ? { players: gs.currentPlayers.map((id) => ref(str(id))), format: gs.championFormat, streak: gs.championStreak }
       : null;
 
+  const controller = await getController(deps);
   return {
     session: gs ? { status: gs.status, openedAt: gs.openedAt } : null,
+    controller: controller ? (opts.includeIds ? controller : { name: controller.name }) : null,
     currentMatch,
     champions,
     nextUp: upcoming.filter((g) => g.complete).slice(0, 1)[0] ?? null,
@@ -227,6 +230,8 @@ export async function getMyStatus(deps: EngineDeps, userId: string) {
     match: matchView,
     isChampion,
     championStreak: isChampion ? gs!.championStreak : 0,
+    /** Admin made me the match controller (only while I'm in the queue / playing). */
+    isController: !!gs?.controllerId && str(gs.controllerId) === userId,
     stats,
   };
 }

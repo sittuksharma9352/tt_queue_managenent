@@ -5,6 +5,7 @@ import { createAuthenticate } from '../middleware/authenticate.js';
 import type { EngineDeps } from '../services/engine/context.js';
 import { createAdminRouter } from './adminRoutes.js';
 import { createAuthRouter } from './authRoutes.js';
+import { createControlRouter } from './controlRoutes.js';
 import { createMatchRouter, createPlayerRouter } from './matchRoutes.js';
 import { createPublicRouter } from './publicRoutes.js';
 import { createQueueRouter } from './queueRoutes.js';
@@ -29,6 +30,7 @@ export function createApiRouter(config: AppConfig, deps: EngineDeps): Router {
   router.use('/matches', createMatchRouter(deps, authenticate));
   router.use('/players', createPlayerRouter(deps, authenticate));
   router.use('/admin', createAdminRouter(deps, authenticate, displayBaseUrl));
+  router.use('/control', createControlRouter(deps, authenticate));
   router.use('/public', createPublicRouter(config, deps));
   return router;
 }

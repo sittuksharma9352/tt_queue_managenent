@@ -1,0 +1,83 @@
+import { useState } from 'react';
+import { useAction } from '../../hooks/useAction';
+import { controlApi } from '../../lib/adminApi';
+import { teamNames } from '../../lib/format';
+import type { TableState } from '../../types/api';
+import { Button } from '../ui/Button';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
+
+type Pending = null | { kind: 'confirm' } | { kind: 'reject' } | { kind: 'declare'; side: 'A' | 'B' };
+
+/** Shown to the match controller: decide who won the match on the table. Nothing else. */
+export function ControllerPanel({ state, onChanged }: { state: TableState; onChanged: () => void }) {
+  const { busy, run } = useAction(onChanged);
+  const [pending, setPending] = useState<Pending>(null);
+  const m = state.currentMatch;
+  const canDecide = m?.id && ['IN_PROGRESS', 'RESULT_PENDING', 'DISPUTED', 'PAUSED'].includes(m.status);
+  const report = m?.resultReport ?? null;
+  const team = (side: 'A' | 'B') => teamNames(side === 'A' ? m?.teamA : m?.teamB);
+
+  const go = async () => {
+    if (!m?.id || !pending) return;
+    const ok =
+      pending.kind === 'confirm'
+        ? await run('confirm', () => controlApi.confirmResult(m.id!, m.version), 'Result confirmed')
+        : pending.kind === 'reject'
+          ? await run('reject', () => controlApi.rejectResult(m.id!, m.version), 'Result rejected – the players will report again')
+          : await run('declare', () => controlApi.declareWinner(m.id!, pending.side, m.version), `${team(pending.side)} won`);
+    if (ok) setPending(null);
+  };
+
+  return (
+    <section aria-label="Match controller" className="rounded-2xl bg-white p-4 ring-2 ring-brand-700">
+      <h2 className="text-sm font-semibold tracking-wide text-brand-800 uppercase">🎮 You're the match controller</h2>
+      {!canDecide ? (
+        <p className="mt-2 text-sm text-gray-600">Nothing to decide right now. When a match is being played, you can confirm who won here.</p>
+      ) : (
+        <div className="mt-3 space-y-3">
+          {report && m.status === 'RESULT_PENDING' ? (
+            <>
+              <p className="text-sm text-gray-800">
+                <strong>{report.reportedBy.name}</strong> reported: <strong>{team(report.winnerSide)}</strong> won
+                {report.scores ? ` (${report.scores.teamA}–${report.scores.teamB})` : ''}.
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <Button onClick={() => setPending({ kind: 'confirm' })}>✓ Confirm</Button>
+                <Button variant="secondary" onClick={() => setPending({ kind: 'reject' })}>✗ Reject</Button>
+              </div>
+              <p className="text-xs text-gray-500">Or pick the winner yourself:</p>
+            </>
+          ) : (
+            <p className="text-sm text-gray-800">Who won the match on the table?</p>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            {(['A', 'B'] as const).map((side) => (
+              <Button key={side} variant="secondary" onClick={() => setPending({ kind: 'declare', side })}>
+                🏆 {team(side)}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+      <ConfirmDialog
+        open={pending !== null}
+        title={
+          pending?.kind === 'confirm'
+            ? 'Confirm the reported result?'
+            : pending?.kind === 'reject'
+              ? 'Reject the reported result?'
+              : pending?.kind === 'declare'
+                ? `${team(pending.side)} won?`
+                : ''
+        }
+        confirmLabel={pending?.kind === 'reject' ? 'Reject' : 'Confirm'}
+        tone={pending?.kind === 'reject' ? 'danger' : 'primary'}
+        loading={busy !== null}
+        onCancel={() => setPending(null)}
+        onConfirm={() => void go()}
+      >
+        <p>{pending?.kind === 'reject' ? 'The match goes back to playing and the players report again.' : 'This decides the match. Winners stay on the table, losers go back to the queue.'}</p>
+      </ConfirmDialog>
+    </section>
+  );
+}

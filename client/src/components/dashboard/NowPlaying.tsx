@@ -38,6 +38,7 @@ export function NowPlaying({ state }: { state: TableState }) {
           {teamNames(m.teamB)}
         </p>
       </div>
+      {state.controller && <p className="mt-3 text-center text-xs text-gray-500">🎮 Results decided by {state.controller.name}</p>}
     </section>
   );
 }

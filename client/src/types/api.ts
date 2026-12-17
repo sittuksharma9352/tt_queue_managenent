@@ -76,6 +76,7 @@ export type MyStatus =
       partner: PlayerRef | null;
       match: MyMatch | null;
       isChampion: boolean;
+      isController: boolean;
       championStreak: number;
       stats: Stats;
     };
@@ -118,6 +119,8 @@ export interface RecentResult {
 
 export interface TableState {
   session: { status: string; openedAt: string } | null;
+  /** Player an admin picked to decide match results (null = none). */
+  controller: { id?: string; name: string } | null;
   currentMatch: TableMatch | null;
   champions: { players: PlayerRef[]; format: MatchType | null; streak: number } | null;
   nextUp: QueueGroup | null;

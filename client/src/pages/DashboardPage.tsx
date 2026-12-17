@@ -1,3 +1,4 @@
+import { ControllerPanel } from '../components/dashboard/ControllerPanel';
 import { NowPlaying } from '../components/dashboard/NowPlaying';
 import { QuitButton } from '../components/dashboard/QuitButton';
 import { StatsRow } from '../components/dashboard/StatsRow';
@@ -38,6 +39,8 @@ export function DashboardPage() {
       </div>
 
       {(my.error || table.error) && <Alert tone="warning">Live data could not be refreshed. Showing the last known state.</Alert>}
+
+      {'isController' in me && me.isController && table.data && <ControllerPanel state={table.data} onChanged={refreshAll} />}
 
       <StatusHero me={me} user={{ id: user!.id, name: user!.name }} onChanged={refreshAll} />
 

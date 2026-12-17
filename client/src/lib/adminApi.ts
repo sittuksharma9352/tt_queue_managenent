@@ -19,7 +19,16 @@ export const adminApi = {
   addToQueue: (userId: string) => api.post<{ outcome: string; state: TableState }>('/admin/queue/add', { userId }).then((r) => r.data),
   removeFromQueue: (userId: string) => api.post<{ state: TableState }>('/admin/queue/remove', { userId }).then((r) => r.data.state),
   reassign: (userA: string, userB: string) => post('/admin/queue/reassign', { userA, userB }),
+  setController: (userId: string | null) => post('/admin/controller', { userId }),
   closeSession: () => api.post<{ closed: boolean; state: TableState }>('/admin/session/close').then((r) => r.data),
+};
+
+/** Result decisions open to admins and the match controller (never queue changes). */
+export const controlApi = {
+  confirmResult: (id: string, version?: number) => post(`/control/matches/${id}/confirm-result`, { version }),
+  rejectResult: (id: string, version?: number) => post(`/control/matches/${id}/reject-result`, { version }),
+  declareWinner: (id: string, winnerSide: 'A' | 'B', version?: number) =>
+    post(`/control/matches/${id}/declare-winner`, { winnerSide, scores: null, version }),
 };
 
 async function post(path: string, body: unknown): Promise<TableState> {

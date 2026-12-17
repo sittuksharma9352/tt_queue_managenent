@@ -1,3 +1,4 @@
+import * as controllerService from '../services/controllerService.js';
 import type { RequestHandler } from 'express';
 import type { EngineDeps } from '../services/engine/context.js';
 import * as matchService from '../services/matchService.js';
@@ -32,6 +33,10 @@ export function createAdminController(deps: EngineDeps, displayBaseUrl: string) 
   };
   const rejectResult: RequestHandler = async (req, res) => {
     await matchService.adminRejectResult(deps, admin(req), id(req.params.id), req.body.version);
+    res.json(await state());
+  };
+  const setController: RequestHandler = async (req, res) => {
+    await controllerService.assignController(deps, admin(req), req.body.userId);
     res.json(await state());
   };
   const cancelMatch: RequestHandler = async (req, res) => {
@@ -134,6 +139,7 @@ export function createAdminController(deps: EngineDeps, displayBaseUrl: string) 
     declareWinner,
     confirmResult,
     rejectResult,
+    setController,
     cancelMatch,
     forfeit,
     replacePlayer,

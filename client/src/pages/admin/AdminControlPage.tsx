@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ControllerCard } from '../../components/admin/ControllerCard';
 import { JoinQrCard } from '../../components/admin/JoinQrCard';
 import { MatchControls } from '../../components/admin/MatchControls';
 import { QueueManager } from '../../components/admin/QueueManager';
@@ -43,6 +44,7 @@ export function AdminControlPage() {
         </div>
         <div className="space-y-5">
           <JoinQrCard />
+          <ControllerCard state={s} onChanged={refresh} />
           <QueueManager state={s} onChanged={refresh} />
           <Card title="Session">
             <p className="text-sm text-gray-600">

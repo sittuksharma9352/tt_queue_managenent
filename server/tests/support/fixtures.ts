@@ -50,6 +50,8 @@ export function client(app: Express, deps: EngineDeps) {
       const r = request(app)[method](`/api/admin${path}`).set(auth(u));
       return body ? r.send(body) : r;
     },
+    /** Result decisions for admins and the match controller. */
+    control: (u: TestUser, path: string, body: object = {}) => request(app).post(`/api/control${path}`).set(auth(u)).send(body),
     get: (u: TestUser | null, path: string) => (u ? request(app).get(path).set(auth(u)) : request(app).get(path)),
     anonymous: () => request(app),
   };

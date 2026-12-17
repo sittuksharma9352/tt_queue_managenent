@@ -16,6 +16,8 @@ const gameSessionSchema = new Schema(
     championTeamId: { type: Schema.Types.ObjectId, ref: 'Team', default: null },
     championFormat: { type: String, enum: [...MATCH_TYPES, null], default: null },
     championStreak: { type: Number, default: 0, min: 0 },
+    // Player an admin picked to decide match results (see controllerService).
+    controllerId: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     // Incremented at the start of every state-changing transaction. Concurrent transactions
     // touching the same session conflict and are retried → operations are serialized.
     lockSeq: { type: Number, default: 0 },
