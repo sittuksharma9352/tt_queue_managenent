@@ -208,6 +208,8 @@ export async function getMyStatus(deps: EngineDeps, userId: string) {
     };
   }
 
+  const wait = entry.status === 'WAITING' ? await estimateWait(deps.now(), match, groupsAhead ?? 0) : null;
+
   const isChampion = !!gs && gs.currentPlayers.map(str).includes(userId);
   return {
     status: entry.status as EntryStatus,
@@ -218,10 +220,47 @@ export async function getMyStatus(deps: EngineDeps, userId: string) {
     playersAhead,
     playersBehind,
     turnAfter,
+    /** Rough time until my match starts (null when not waiting). */
+    estimatedStartAt: wait?.startAt ?? null,
+    averageMatchSeconds: wait?.averageMatchSeconds ?? null,
     partner: matchView ? (matchView.teammates[0] ?? null) : entry.partnerId ? ref(str(entry.partnerId)) : null,
     match: matchView,
     isChampion,
     championStreak: isChampion ? gs!.championStreak : 0,
     stats,
   };
+}
+
+/** Used until there are enough finished matches to learn from (a match takes ~5–7 minutes). */
+export const DEFAULT_MATCH_SECONDS = 6 * 60;
+
+/**
+ * When will a waiting player's match roughly start? The match on the table finishes after about one
+ * average match (minus the time it has already been running), then every group ahead of me plays
+ * one match first (winner stays: each challenger group takes one match).
+ */
+export async function estimateWait(
+  now: Date,
+  match: { status: string; startedAt?: Date | null } | null,
+  groupsAhead: number,
+): Promise<{ startAt: Date; averageMatchSeconds: number }> {
+  const recent = await MatchModel.find({ status: 'COMPLETED', forfeit: { $ne: true }, durationSeconds: { $gt: 30 } })
+    .sort({ completedAt: -1 })
+    .limit(10)
+    .select('durationSeconds')
+    .lean();
+  const avg =
+    recent.length >= 3
+      ? Math.min(20 * 60, Math.max(2 * 60, Math.round(recent.reduce((s, m) => s + (m.durationSeconds ?? 0), 0) / recent.length)))
+      : DEFAULT_MATCH_SECONDS;
+  let current = 0;
+  if (match) {
+    if (match.status === 'IN_PROGRESS' && match.startedAt) {
+      const elapsed = (now.getTime() - match.startedAt.getTime()) / 1000;
+      current = Math.max(60, avg - elapsed); // running over time: assume about a minute more
+    } else if (match.status === 'RESULT_PENDING') current = 30;
+    else current = avg; // READY / PAUSED / DISPUTED: count a full match
+  }
+  const seconds = Math.round(current + groupsAhead * avg);
+  return { startAt: new Date(now.getTime() + seconds * 1000), averageMatchSeconds: avg };
 }

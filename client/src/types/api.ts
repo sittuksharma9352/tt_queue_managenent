@@ -71,6 +71,8 @@ export type MyStatus =
       playersBehind: number | null;
       /** Whose turn comes right before mine (null when I'm not waiting). */
       turnAfter: { kind: 'QUEUE' | 'CURRENT_MATCH' | 'NOBODY'; players: PlayerRef[] } | null;
+      estimatedStartAt: string | null;
+      averageMatchSeconds: number | null;
       partner: PlayerRef | null;
       match: MyMatch | null;
       isChampion: boolean;

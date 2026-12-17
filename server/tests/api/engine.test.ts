@@ -234,6 +234,15 @@ describe('losers go back to the queue (default)', () => {
     expect(p9).toMatchObject({ playersAhead: 4, playersBehind: 0 });
     expect(names(p9.turnAfter.players)).toEqual(['P7', 'P8']);
     expect((await api.me(players[0]!)).turnAfter).toBeNull(); // on the table, not waiting
+
+    // Estimated wait: no history yet → 6 min per match. P5's group is next (rest of the current
+    // match), P9 waits for that plus two groups ahead.
+    const startIn = (me: { estimatedStartAt: string }) => (new Date(me.estimatedStartAt).getTime() - ctx.clock.now().getTime()) / 1000;
+    expect(p5.averageMatchSeconds).toBe(360);
+    expect(startIn(p5)).toBeGreaterThan(0);
+    expect(startIn(p5)).toBeLessThanOrEqual(360);
+    expect(startIn(p9) - startIn(p5)).toBe(720);
+    expect((await api.me(players[0]!)).estimatedStartAt).toBeNull();
   });
 
   it('with only 4 players the losers play the champions again right away', async () => {

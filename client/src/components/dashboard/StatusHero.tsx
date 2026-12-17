@@ -4,6 +4,7 @@ import type { MyStatus } from '../../types/api';
 import { Card } from '../ui/Card';
 import { PlayerChip } from '../ui/PlayerChip';
 import { MatchPanel } from './MatchPanel';
+import { WaitCountdown } from './WaitCountdown';
 
 interface Props {
   me: MyStatus;
@@ -80,6 +81,7 @@ export function StatusHero({ me, user, onChanged }: Props) {
               <p className="mt-1 text-lg font-bold text-gray-900">{teamNames(after!.players)}</p>
             )}
           </div>
+          <WaitCountdown startAt={me.estimatedStartAt} averageMatchSeconds={me.averageMatchSeconds} />
           <dl className="grid grid-cols-2 gap-2">
             <div className="rounded-xl bg-gray-50 p-3 text-center ring-1 ring-gray-200">
               <dt className="text-xs text-gray-500">Players before you</dt>

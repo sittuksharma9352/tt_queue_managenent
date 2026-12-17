@@ -141,7 +141,7 @@ export function AdminAnalyticsPage() {
                     {r.rank}. {r.name}
                   </Link>
                   <span className="text-gray-600 tabular-nums">
-                    {r.wins} W · {r.matches} P · {r.winRate}%
+                    {r.wins} won · {r.matches} played · {r.winRate}% wins
                   </span>
                 </li>
               ))}
