@@ -25,6 +25,14 @@ function tone(action: string): 'green' | 'red' | 'amber' | 'dark' | 'gray' {
   return 'gray';
 }
 
+/** The log shows only what an admin usually needs; match results live on the Results page. */
+const VIEWS = [
+  { value: 'USER_REGISTERED,SESSION_OPENED,SESSION_CLOSED', label: 'Registrations & sessions' },
+  { value: 'USER_REGISTERED', label: 'Registrations only' },
+  { value: 'SESSION_OPENED,SESSION_CLOSED', label: 'Sessions opened / closed' },
+  { value: 'SETTINGS_UPDATED,USER_UPDATED,PLAYER_REMOVED', label: 'Admin changes' },
+];
+
 const pretty = (a: string) => a.toLowerCase().replaceAll('_', ' ');
 
 function Changes({ prev, next }: { prev: unknown; next: unknown }) {
@@ -41,7 +49,7 @@ function Changes({ prev, next }: { prev: unknown; next: unknown }) {
 }
 
 export function AdminActivityPage() {
-  const [action, setAction] = useState('');
+  const [action, setAction] = useState(VIEWS[0]!.value);
   const [page, setPage] = useState(1);
   const logs = usePaged<ActivityLogItem>('/admin/activity-logs', { action, page, limit: 30 });
 
@@ -49,13 +57,19 @@ export function AdminActivityPage() {
     <div className="space-y-4">
       <Card>
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <Select label="Filter by action" className="w-full sm:w-72" value={action} onChange={(e) => { setAction(e.target.value); setPage(1); }}>
-            <option value="">All actions</option>
-            {ACTIONS.map((a) => (
-              <option key={a} value={a}>
-                {pretty(a)}
+          <Select label="Show" className="w-full sm:w-72" value={action} onChange={(e) => { setAction(e.target.value); setPage(1); }}>
+            {VIEWS.map((v) => (
+              <option key={v.value} value={v.value}>
+                {v.label}
               </option>
             ))}
+            <optgroup label="Detailed (single action)">
+              {ACTIONS.filter((a) => !a.startsWith('MATCH_') && !a.startsWith('WINNER') && !a.startsWith('CHAMPION')).map((a) => (
+                <option key={a} value={a}>
+                  {pretty(a)}
+                </option>
+              ))}
+            </optgroup>
           </Select>
           <button type="button" onClick={() => void logs.reload()} className="text-sm font-semibold text-brand-800 hover:underline">
             Refresh

@@ -66,6 +66,7 @@ const router = createBrowserRouter([
               { index: true, element: page(<AdminControlPage />) },
               { path: 'players', element: page(<AdminPlayersPage />) },
               { path: 'settings', element: page(<AdminSettingsPage />) },
+              { path: 'results', element: page(<HistoryPage admin />) },
               { path: 'activity', element: page(<AdminActivityPage />) },
               { path: 'analytics', element: page(<AdminAnalyticsPage />) },
             ],

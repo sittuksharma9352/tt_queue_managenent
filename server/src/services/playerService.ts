@@ -170,7 +170,10 @@ export async function updatePlayer(
 export async function listActivityLogs(opts: Page & { userId?: string; action?: string; matchId?: string }) {
   const filter: Record<string, unknown> = {};
   if (opts.userId) filter.userId = opts.userId;
-  if (opts.action) filter.action = opts.action;
+  if (opts.action) {
+    const actions = opts.action.split(',').map((a) => a.trim()).filter(Boolean);
+    filter.action = actions.length > 1 ? { $in: actions } : actions[0];
+  }
   if (opts.matchId) filter.matchId = opts.matchId;
   const [total, logs] = await Promise.all([
     ActivityLogModel.countDocuments(filter),

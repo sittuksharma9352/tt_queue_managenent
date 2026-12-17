@@ -72,6 +72,7 @@ export const playersQuery = pageQuery.extend({
 export const logsQuery = pageQuery.extend({
   userId: objectId.optional(),
   matchId: objectId.optional(),
-  action: z.string().trim().max(40).optional(),
+  /** One action, or several separated by commas (e.g. "USER_REGISTERED,SESSION_CLOSED"). */
+  action: z.string().trim().max(400).optional(),
 });
 export const analyticsQuery = z.object({ days: z.coerce.number().int().min(1).max(365).default(7) });

@@ -1,3 +1,4 @@
+import { NowPlaying } from '../components/dashboard/NowPlaying';
 import { QuitButton } from '../components/dashboard/QuitButton';
 import { StatsRow } from '../components/dashboard/StatsRow';
 import { StatusHero } from '../components/dashboard/StatusHero';
@@ -39,6 +40,9 @@ export function DashboardPage() {
       {(my.error || table.error) && <Alert tone="warning">Live data could not be refreshed. Showing the last known state.</Alert>}
 
       <StatusHero me={me} user={{ id: user!.id, name: user!.name }} onChanged={refreshAll} />
+
+      {/* Players in the match already see it above; everyone else sees who is playing. */}
+      {table.data && !('match' in me && me.match) && <NowPlaying state={table.data} />}
 
       <section aria-label="Your statistics">
         <h2 className="mb-2 text-sm font-semibold tracking-wide text-gray-500 uppercase">Your matches</h2>

@@ -2,6 +2,7 @@ import { NavLink, Outlet } from 'react-router';
 
 const TABS = [
   { to: '/admin', label: 'Live control', end: true },
+  { to: '/admin/results', label: 'Results', end: false },
   { to: '/admin/players', label: 'Players', end: false },
   { to: '/admin/settings', label: 'Settings & QR', end: false },
   { to: '/admin/activity', label: 'Activity log', end: false },

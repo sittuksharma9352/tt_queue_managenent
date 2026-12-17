@@ -12,11 +12,12 @@ import type { HistoryMatch, Paged } from '../types/api';
 
 const PAGE_SIZE = 15;
 
-export function HistoryPage() {
+/** Match results. Players see "My matches" / "All matches"; admins (`admin`) see every match. */
+export function HistoryPage({ admin = false }: { admin?: boolean }) {
   const { user } = useAuth();
   const { subscribe } = useRealtime();
   const [params, setParams] = useSearchParams();
-  const scope = params.get('scope') === 'all' ? 'all' : 'mine';
+  const scope = admin || params.get('scope') === 'all' ? 'all' : 'mine';
   const [items, setItems] = useState<HistoryMatch[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -54,10 +55,10 @@ export function HistoryPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-gray-900">Match history</h1>
+          <h1 className="text-2xl font-extrabold text-gray-900">Match results</h1>
           <p className="text-sm text-gray-500">{total} {total === 1 ? 'match' : 'matches'}</p>
         </div>
-        <div role="tablist" aria-label="Show" className="inline-flex rounded-xl bg-gray-200 p-1 text-sm font-semibold">
+        {!admin && <div role="tablist" aria-label="Show" className="inline-flex rounded-xl bg-gray-200 p-1 text-sm font-semibold">
           {(['mine', 'all'] as const).map((s) => (
             <button
               key={s}
@@ -70,7 +71,7 @@ export function HistoryPage() {
               {s === 'mine' ? 'My matches' : 'All matches'}
             </button>
           ))}
-        </div>
+        </div>}
       </div>
 
       {error && <Alert tone="error" action={<Button size="sm" variant="secondary" onClick={() => void load(page, items.length === 0)}>Retry</Button>}>{error}</Alert>}

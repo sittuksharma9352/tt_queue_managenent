@@ -326,6 +326,11 @@ describe('result confirmation (admins only)', () => {
     expect(after.recentResults[0]).toMatchObject({ winnerSide: 'A', scores: { teamA: 11, teamB: 8 } });
     await api.admin(admin, 'post', `/matches/${m.id}/confirm-result`, {}).expect(409);
 
+    // The admin's default log view: only registrations and sessions, no match events.
+    const important = (await api.admin(admin, 'get', '/activity-logs?action=USER_REGISTERED,SESSION_OPENED,SESSION_CLOSED&limit=100').expect(200)).body.items;
+    expect(important.length).toBeGreaterThan(0);
+    for (const l of important) expect(['USER_REGISTERED', 'SESSION_OPENED', 'SESSION_CLOSED']).toContain(l.action);
+
     // Activity log details show player names, not team letters.
     const logs = (await api.admin(admin, 'get', '/activity-logs?action=MATCH_RESULT_REPORTED').expect(200)).body.items;
     expect(logs[0].newState).toEqual({ winner: 'P1_AND_P2', scores: { P1_AND_P2: 11, P3_AND_P4: 8 } });
