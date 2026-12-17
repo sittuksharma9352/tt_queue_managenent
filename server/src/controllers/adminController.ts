@@ -69,6 +69,8 @@ export function createAdminController(deps: EngineDeps, displayBaseUrl: string) 
 
   // ---- QR codes
   const getQr: RequestHandler = async (_req, res) => {
+    await settingsService.getSettings();
+    await settingsService.ensureDisplayKey();
     const settings = await SettingsModel.findOne({ key: 'global' }).select('+displayKey');
     const s = settings ?? (await settingsService.getSettings());
     const mode = s.queueConfiguration?.qrMode ?? 'ROTATING';

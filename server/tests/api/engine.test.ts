@@ -528,6 +528,16 @@ describe('public display and realtime events', () => {
     await api.join(p1!, token).expect(201);
   });
 
+  it('an old settings document without a stored display key gets one stable key', async () => {
+    // Settings created before the display existed: the field is missing in MongoDB.
+    await SettingsModel.updateOne({ key: 'global' }, { $unset: { displayKey: 1 } }, { upsert: true });
+    const first = await api.admin(admin, 'get', '/qr').expect(200);
+    const second = await api.admin(admin, 'get', '/qr').expect(200);
+    expect(second.body.displayUrl).toBe(first.body.displayUrl);
+    const key = new URL(first.body.displayUrl).searchParams.get('key')!;
+    await api.get(null, `/api/public/qr?key=${encodeURIComponent(key)}`).expect(200);
+  });
+
   it('events are published after commit and notifications target the right players', async () => {
     const players = await createPlayers(ctx.config, pNames(4));
     await joinInOrder(players);

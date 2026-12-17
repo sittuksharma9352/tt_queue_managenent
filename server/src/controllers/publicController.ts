@@ -3,7 +3,7 @@ import type { RequestHandler } from 'express';
 import { SettingsModel } from '../models/Settings.js';
 import type { EngineDeps } from '../services/engine/context.js';
 import * as qrService from '../services/qrService.js';
-import { getSettings } from '../services/settingsService.js';
+import { ensureDisplayKey, getSettings } from '../services/settingsService.js';
 import * as viewService from '../services/viewService.js';
 import { HttpError } from '../utils/httpError.js';
 
@@ -17,6 +17,7 @@ export function createPublicController(deps: EngineDeps) {
   /** QR for the display. Requires the display key so remote users cannot fetch fresh tokens. */
   const qr: RequestHandler = async (req, res) => {
     await getSettings();
+    await ensureDisplayKey();
     const settings = await SettingsModel.findOne({ key: 'global' }).select('+displayKey');
     const given = typeof req.query.key === 'string' ? req.query.key : '';
     const expected = settings?.displayKey ?? '';

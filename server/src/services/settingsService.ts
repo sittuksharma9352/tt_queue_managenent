@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import type { ClientSession } from 'mongoose';
 import { HttpError } from '../utils/httpError.js';
 import type { SettingsUpdateInput } from '../validators/gameSchemas.js';
@@ -18,6 +19,18 @@ export async function getSettings(session?: ClientSession): Promise<SettingsDocu
     }
     throw err;
   }
+}
+
+/**
+ * Settings documents created before the TV display existed have no stored displayKey. Mongoose
+ * would then invent a new default on every read, so the link shown to admins never matched.
+ * This stores one key, once (no-op when a key already exists).
+ */
+export async function ensureDisplayKey(): Promise<void> {
+  await SettingsModel.updateOne(
+    { key: 'global', displayKey: { $exists: false } },
+    { $set: { displayKey: randomBytes(18).toString('base64url') } },
+  );
 }
 
 export function isEmailDomainAllowed(email: string, allowedDomains: readonly string[]): boolean {
