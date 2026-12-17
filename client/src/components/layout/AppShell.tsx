@@ -6,9 +6,7 @@ import { Avatar } from '../ui/PlayerChip';
 
 const NAV = [
   { to: '/', label: 'Home', icon: '🏠', end: true },
-  { to: '/queue', label: 'Queue', icon: '📋', end: false },
   { to: '/scan', label: 'Join', icon: '📷', end: false },
-  { to: '/history', label: 'History', icon: '🕘', end: false },
   { to: '/profile', label: 'Profile', icon: '👤', end: false },
 ];
 

@@ -67,6 +67,10 @@ export type MyStatus =
       joinedAt: string;
       position: number | null;
       groupsAhead: number | null;
+      playersAhead: number | null;
+      playersBehind: number | null;
+      /** Whose turn comes right before mine (null when I'm not waiting). */
+      turnAfter: { kind: 'QUEUE' | 'CURRENT_MATCH' | 'NOBODY'; players: PlayerRef[] } | null;
       partner: PlayerRef | null;
       match: MyMatch | null;
       isChampion: boolean;

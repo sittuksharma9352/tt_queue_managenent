@@ -1,7 +1,6 @@
 import { QuitButton } from '../components/dashboard/QuitButton';
 import { StatsRow } from '../components/dashboard/StatsRow';
 import { StatusHero } from '../components/dashboard/StatusHero';
-import { TableSnapshot } from '../components/dashboard/TableSnapshot';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
 import { PageLoader } from '../components/ui/Spinner';
@@ -32,7 +31,7 @@ export function DashboardPage() {
       <div className="flex items-end justify-between gap-2">
         <div>
           <p className="text-sm text-gray-500">Hi {user?.name.split(' ')[0]} 👋</p>
-          <h1 className="text-2xl font-extrabold text-gray-900">Dashboard</h1>
+          <h1 className="text-2xl font-extrabold text-gray-900">Home</h1>
         </div>
         <QuitButton me={me} onChanged={refreshAll} />
       </div>
@@ -41,10 +40,8 @@ export function DashboardPage() {
 
       <StatusHero me={me} user={{ id: user!.id, name: user!.name }} onChanged={refreshAll} />
 
-      {table.data ? <TableSnapshot state={table.data} youId={user!.id} /> : table.loading ? <PageLoader label="Loading the table…" /> : null}
-
       <section aria-label="Your statistics">
-        <h2 className="mb-2 text-sm font-semibold tracking-wide text-gray-500 uppercase">Your stats</h2>
+        <h2 className="mb-2 text-sm font-semibold tracking-wide text-gray-500 uppercase">Your matches</h2>
         <StatsRow stats={me.stats} />
       </section>
     </div>

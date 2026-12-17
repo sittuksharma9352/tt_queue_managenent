@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { ordinal } from '../../lib/format';
+import { ordinal, teamNames } from '../../lib/format';
 import type { MyStatus } from '../../types/api';
 import { Card } from '../ui/Card';
 import { PlayerChip } from '../ui/PlayerChip';
@@ -54,24 +54,42 @@ export function StatusHero({ me, user, onChanged }: Props) {
   }
 
   // WAITING
+  const after = me.turnAfter;
+  const afterText =
+    !after || after.kind === 'NOBODY'
+      ? "You're next – you'll play as soon as the table is free."
+      : after.kind === 'CURRENT_MATCH'
+        ? "You're next – right after the match on the table now."
+        : null;
   return (
     <Card className="overflow-hidden p-0 sm:p-0">
       <div className="grid sm:grid-cols-[auto_1fr]">
         <div className="flex flex-col items-center justify-center bg-brand-900 px-8 py-6 text-white">
-          <span className="text-xs font-semibold tracking-wider text-accent-200 uppercase">Your position</span>
+          <span className="text-xs font-semibold tracking-wider text-accent-200 uppercase">Your turn</span>
           <span className="text-6xl leading-none font-black tabular-nums" aria-label={`Position ${me.position ?? '-'}`}>
             {me.position ?? '–'}
           </span>
-          <span className="mt-1 text-xs text-white/70">Queue #{me.queueNumber}</span>
+          <span className="mt-1 text-xs text-white/70">{me.position ? `${ordinal(me.position)} in line` : ''}</span>
         </div>
         <div className="space-y-4 p-5">
           <div>
-            <p className="text-sm text-gray-500">
-              {me.groupsAhead === 0
-                ? "You're next! You'll play as soon as the table is free."
-                : `${me.groupsAhead} ${me.groupsAhead === 1 ? 'team' : 'teams'} ahead of you · you're ${ordinal(me.position ?? 0)} in line`}
-            </p>
+            <p className="text-xs font-semibold tracking-wide text-gray-500 uppercase">Your turn comes after</p>
+            {afterText ? (
+              <p className="mt-1 text-lg font-bold text-gray-900">{afterText}</p>
+            ) : (
+              <p className="mt-1 text-lg font-bold text-gray-900">{teamNames(after!.players)}</p>
+            )}
           </div>
+          <dl className="grid grid-cols-2 gap-2">
+            <div className="rounded-xl bg-gray-50 p-3 text-center ring-1 ring-gray-200">
+              <dt className="text-xs text-gray-500">Players before you</dt>
+              <dd className="text-2xl font-bold text-brand-900 tabular-nums">{me.playersAhead ?? 0}</dd>
+            </div>
+            <div className="rounded-xl bg-gray-50 p-3 text-center ring-1 ring-gray-200">
+              <dt className="text-xs text-gray-500">Players after you</dt>
+              <dd className="text-2xl font-bold text-brand-900 tabular-nums">{me.playersBehind ?? 0}</dd>
+            </div>
+          </dl>
           <div>
             <p className="mb-2 text-xs font-semibold tracking-wide text-gray-500 uppercase">Your partner</p>
             {me.partner ? (

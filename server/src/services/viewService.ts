@@ -154,6 +154,9 @@ export async function getMyStatus(deps: EngineDeps, userId: string) {
 
   let position: number | null = null;
   let groupsAhead: number | null = null;
+  let playersAhead: number | null = null;
+  let playersBehind: number | null = null;
+  let afterIds: string[] = []; // the group whose turn comes right before mine
   if (entry.status === 'WAITING') {
     const waiting = waitingRaw.map((e) => ({ userId: str(e.userId), queueNumber: e.queueNumber, partnerId: e.partnerId ? str(e.partnerId) : null }));
     const { teams, unpaired } = getTeams(waiting);
@@ -164,7 +167,22 @@ export async function getMyStatus(deps: EngineDeps, userId: string) {
     const idx = groups.findIndex((g) => g.members.includes(userId));
     position = idx + 1;
     groupsAhead = idx;
+    playersAhead = groups.slice(0, idx).reduce((n, g) => n + g.members.length, 0);
+    playersBehind = groups.slice(idx + 1).reduce((n, g) => n + g.members.length, 0);
+    afterIds = idx > 0 ? groups[idx - 1]!.members : [];
   }
+  const afterNames = await nameMap(afterIds);
+  // Nobody ahead in the queue: my turn comes after the match on the table now.
+  const onTableNow = match ? [...match.teamAPlayers, ...match.teamBPlayers].map(str) : [];
+  const tableNames = !afterIds.length && entry.status === 'WAITING' ? await nameMap(onTableNow) : new Map<string, string>();
+  const turnAfter =
+    entry.status !== 'WAITING'
+      ? null
+      : afterIds.length
+        ? { kind: 'QUEUE' as const, players: afterIds.map((id) => ({ id, name: afterNames.get(id) ?? 'Player' })) }
+        : match
+          ? { kind: 'CURRENT_MATCH' as const, players: onTableNow.map((id) => ({ id, name: tableNames.get(id) ?? 'Player' })) }
+          : { kind: 'NOBODY' as const, players: [] };
 
   let matchView = null;
   if (match && inMatch) {
@@ -197,6 +215,9 @@ export async function getMyStatus(deps: EngineDeps, userId: string) {
     joinedAt: entry.joinedAt,
     position,
     groupsAhead,
+    playersAhead,
+    playersBehind,
+    turnAfter,
     partner: matchView ? (matchView.teammates[0] ?? null) : entry.partnerId ? ref(str(entry.partnerId)) : null,
     match: matchView,
     isChampion,

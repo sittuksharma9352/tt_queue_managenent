@@ -221,6 +221,21 @@ describe('losers go back to the queue (default)', () => {
     expect(state.upcoming.flatMap((g: { players: Ref[] }) => names(g.players))).toEqual(['P1', 'P2']);
   });
 
+  it('a waiting player sees whose turn comes before theirs and how many are ahead / behind', async () => {
+    const players = await createPlayers(ctx.config, pNames(9));
+    await joinInOrder(players); // P1+P2 vs P3+P4 on the table; queue: P5+P6, P7+P8, P9
+    const p5 = await api.me(players[4]!);
+    expect(p5).toMatchObject({ playersAhead: 0, playersBehind: 3, turnAfter: { kind: 'CURRENT_MATCH' } });
+    expect(names(p5.turnAfter.players)).toEqual(['P1', 'P2', 'P3', 'P4']);
+    const p7 = await api.me(players[6]!);
+    expect(p7).toMatchObject({ playersAhead: 2, playersBehind: 1, turnAfter: { kind: 'QUEUE' } });
+    expect(names(p7.turnAfter.players)).toEqual(['P5', 'P6']);
+    const p9 = await api.me(players[8]!);
+    expect(p9).toMatchObject({ playersAhead: 4, playersBehind: 0 });
+    expect(names(p9.turnAfter.players)).toEqual(['P7', 'P8']);
+    expect((await api.me(players[0]!)).turnAfter).toBeNull(); // on the table, not waiting
+  });
+
   it('with only 4 players the losers play the champions again right away', async () => {
     const players = await createPlayers(ctx.config, pNames(4));
     await joinInOrder(players);
