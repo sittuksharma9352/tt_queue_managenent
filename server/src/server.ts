@@ -6,6 +6,7 @@ import { createApp } from './app.js';
 import { createRealtimeServer } from './realtime/socketServer.js';
 import { createEngineDeps } from './services/engine/context.js';
 import { runMaintenance, startScheduler } from './services/sessionService.js';
+import { startKeepAwake } from './utils/keepAwake.js';
 import { getSettings } from './services/settingsService.js';
 
 async function main(): Promise<void> {
@@ -25,6 +26,7 @@ async function main(): Promise<void> {
   // missed daily reset), then keep it running.
   await runMaintenance(deps).catch((err) => console.error('[recovery]', err));
   const stopScheduler = startScheduler(deps);
+  const stopKeepAwake = startKeepAwake();
 
   const app = createApp(config, deps);
   const httpServer = createServer(app);
@@ -40,6 +42,7 @@ async function main(): Promise<void> {
   const shutdown = async (signal: string) => {
     console.log(`[app] ${signal} received, shutting down`);
     stopScheduler();
+    stopKeepAwake();
     await realtime.close(); // also closes the HTTP server
 
     await disconnectDatabase();
