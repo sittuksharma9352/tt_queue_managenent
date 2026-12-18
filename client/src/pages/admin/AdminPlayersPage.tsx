@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import { QueueNowCard } from '../../components/admin/QueueNowCard';
 import { Alert } from '../../components/ui/Alert';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
@@ -66,6 +67,7 @@ export function AdminPlayersPage() {
 
   return (
     <div className="space-y-4">
+      <QueueNowCard state={table.data ?? null} />
       <Card>
         <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
           <div>
