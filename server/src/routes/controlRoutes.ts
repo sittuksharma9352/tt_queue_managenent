@@ -10,7 +10,7 @@ import { declareSchema, objectId, versionSchema } from '../validators/gameSchema
 
 /**
  * Result decisions for admins and the match controller. Nothing here can change the queue:
- * confirm a reported result, reject it, or declare the winner. Also the join QR to show others.
+ * start the match on the table, confirm a reported result, reject it, or declare the winner. Also the join QR to show others.
  */
 export function createControlRouter(deps: EngineDeps, authenticate: RequestHandler): Router {
   const router = Router();
@@ -25,6 +25,10 @@ export function createControlRouter(deps: EngineDeps, authenticate: RequestHandl
   router.get('/qr', async (_req, res) => {
     res.set('Cache-Control', 'no-store');
     res.json(await currentJoinQr(deps));
+  });
+  router.post('/matches/:id/start', validateBody(versionSchema), async (req, res) => {
+    await matchService.adminStartMatch(deps, req.user!.id, id(req.params.id), req.body.version);
+    res.json(await state());
   });
   router.post('/matches/:id/confirm-result', validateBody(versionSchema), async (req, res) => {
     await matchService.adminConfirmResult(deps, req.user!.id, id(req.params.id), req.body.version);

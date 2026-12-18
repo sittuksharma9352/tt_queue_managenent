@@ -317,6 +317,19 @@ describe('winner stays', () => {
 });
 
 describe('match controller', () => {
+  it('the controller can start the match on the table; other players cannot', async () => {
+    const players = await createPlayers(ctx.config, pNames(5));
+    await joinInOrder(players);
+    const m = (await api.state(admin)).currentMatch;
+    expect(m.status).toBe('READY');
+    await api.admin(admin, 'post', '/controller', { userId: players[4]!.id }).expect(200); // P5, waiting
+    await api.control(players[0]!, `/matches/${m.id}/start`, { version: m.version }).expect(403);
+    const after = (await api.control(players[4]!, `/matches/${m.id}/start`, { version: m.version }).expect(200)).body;
+    expect(after.currentMatch.status).toBe('IN_PROGRESS');
+    const log = await ActivityLogModel.findOne({ action: 'MATCH_STARTED' }).lean();
+    expect(String(log!.performedBy)).toBe(players[4]!.id);
+  });
+
   it('an admin picks a queued player who may only decide results, never touch the queue', async () => {
     const players = await createPlayers(ctx.config, pNames(7));
     await joinInOrder(players.slice(0, 6)); // P1+P2 vs P3+P4, P5+P6 waiting; P7 not in the queue
