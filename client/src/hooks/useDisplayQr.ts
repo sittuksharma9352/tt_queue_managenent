@@ -23,12 +23,14 @@ type QrState =
  * is corrected using the server time returned with each code. Network errors retry with backoff
  * and keep showing the last code.
  */
-export function useDisplayQr(key: string | null): QrState {
-  const [state, setState] = useState<QrState>(key ? { status: 'loading' } : { status: 'missing-key' });
+export function useDisplayQr(key: string | null, endpoint = '/public/qr'): QrState {
+  // A custom endpoint (the controller's) authenticates by login, so it needs no display key.
+  const needsKey = endpoint === '/public/qr';
+  const [state, setState] = useState<QrState>(key || !needsKey ? { status: 'loading' } : { status: 'missing-key' });
   const timer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
-    if (!key) {
+    if (needsKey && !key) {
       setState({ status: 'missing-key' });
       return;
     }
@@ -36,7 +38,7 @@ export function useDisplayQr(key: string | null): QrState {
     let failures = 0;
     const load = async () => {
       try {
-        const { data } = await api.get<DisplayQr>('/public/qr', { params: { key } });
+        const { data } = await api.get<DisplayQr>(endpoint, needsKey ? { params: { key } } : undefined);
         if (cancelled) return;
         failures = 0;
         const offset = Date.now() - new Date(data.serverTime).getTime();
@@ -62,7 +64,7 @@ export function useDisplayQr(key: string | null): QrState {
       cancelled = true;
       window.clearTimeout(timer.current);
     };
-  }, [key]);
+  }, [key, endpoint, needsKey]);
 
   return state;
 }

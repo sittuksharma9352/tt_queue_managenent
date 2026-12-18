@@ -1,3 +1,4 @@
+import { JoinQrCard } from '../components/admin/JoinQrCard';
 import { ControllerPanel } from '../components/dashboard/ControllerPanel';
 import { NowPlaying } from '../components/dashboard/NowPlaying';
 import { QuitButton } from '../components/dashboard/QuitButton';
@@ -41,6 +42,7 @@ export function DashboardPage() {
       {(my.error || table.error) && <Alert tone="warning">Live data could not be refreshed. Showing the last known state.</Alert>}
 
       {'isController' in me && me.isController && table.data && <ControllerPanel state={table.data} onChanged={refreshAll} />}
+      {'isController' in me && me.isController && <JoinQrCard forController />}
 
       <StatusHero me={me} user={{ id: user!.id, name: user!.name }} onChanged={refreshAll} />
 

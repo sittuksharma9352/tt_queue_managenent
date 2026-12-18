@@ -336,6 +336,14 @@ describe('match controller', () => {
     await api.admin(players[4]!, 'post', `/matches/${m.id}/cancel`, { reason: 'x' }).expect(403);
     await api.admin(players[4]!, 'post', '/controller', { userId: players[5]!.id }).expect(403);
 
+    // The controller gets the join QR to let others scan it; other players do not.
+    const qr = (await api.get(players[4]!, '/api/control/qr').expect(200)).body;
+    expect(qr.url).toContain('/scan');
+    expect(qr.dataUrl).toMatch(/^data:image\/png;base64,/);
+    expect(JSON.stringify(qr)).not.toMatch(/displayKey|key=/);
+    await api.get(players[5]!, '/api/control/qr').expect(403);
+    await api.get(null, '/api/control/qr').expect(401);
+
     await api.report(players[0]!, m.id, { winnerSide: 'A' }).expect(200);
     await api.control(players[5]!, `/matches/${m.id}/confirm-result`).expect(403); // not the controller
     await api.control(players[4]!, `/matches/${m.id}/confirm-result`).expect(200);
