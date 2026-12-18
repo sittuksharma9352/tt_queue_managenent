@@ -40,6 +40,14 @@ export function AdminPlayersPage() {
   const [pending, setPending] = useState<Pending | null>(null);
   const table = useTableState();
   const controllerId = table.data?.controller?.id;
+  // Where each player is right now, from the live table: playing, or waiting with their turn number.
+  const where = new Map<string, { rank: number; label: string; tone: 'green' | 'amber' }>();
+  const cm = table.data?.currentMatch;
+  for (const p of cm ? [...cm.teamA, ...cm.teamB] : []) if (p.id) where.set(p.id, { rank: 0, label: '🏓 Playing now', tone: 'green' });
+  for (const g of table.data?.upcoming ?? [])
+    for (const p of g.players)
+      if (p.id && !where.has(p.id)) where.set(p.id, { rank: g.position, label: g.position === 1 ? '⏳ Next up' : `⏳ Waiting · turn ${g.position}`, tone: 'amber' });
+  const rows = [...(list.data?.items ?? [])].sort((a, b) => (where.get(a.id)?.rank ?? 1e9) - (where.get(b.id)?.rank ?? 1e9));
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -108,14 +116,14 @@ export function AdminPlayersPage() {
               <thead className="bg-gray-50 text-left text-xs whitespace-nowrap text-gray-500 uppercase">
                 <tr>
                   <th className="px-4 py-2 font-semibold">Player</th>
-                  <th className="px-4 py-2 font-semibold">Status</th>
-                  <th className="px-4 py-2 font-semibold">Queue</th>
+                  <th className="px-4 py-2 font-semibold">Role</th>
+                  <th className="px-4 py-2 font-semibold">Right now</th>
                   <th className="px-4 py-2 text-right font-semibold">W / P</th>
                   <th className="px-4 py-2 text-right font-semibold">Actions</th>
                 </tr>
               </thead>
               <tbody className={list.loading ? 'opacity-60' : ''}>
-                {list.data.items.map((p) => {
+                {rows.map((p) => {
                   const self = p.id === user?.id;
                   return (
                     <tr key={p.id} className="border-t border-gray-100 align-top">
@@ -133,10 +141,19 @@ export function AdminPlayersPage() {
                         <div className="flex flex-wrap gap-1">
                           {p.role === 'ADMIN' && <Badge tone="dark">admin</Badge>}
                           {controllerId === p.id && <Badge tone="green">🎮 controller</Badge>}
-                          <Badge tone={p.accountStatus === 'ACTIVE' ? 'green' : 'red'}>{p.accountStatus.toLowerCase()}</Badge>
+                          {p.accountStatus !== 'ACTIVE' && <Badge tone="red">suspended</Badge>}
+                          {p.role !== 'ADMIN' && controllerId !== p.id && p.accountStatus === 'ACTIVE' && <span className="text-xs text-gray-400">player</span>}
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-xs whitespace-nowrap text-gray-600">{p.queue ? `${p.queue.status.toLowerCase().replace('_', ' ')} · #${p.queue.queueNumber}` : '—'}</td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        {where.get(p.id) ? (
+                          <Badge tone={where.get(p.id)!.tone}>{where.get(p.id)!.label}</Badge>
+                        ) : p.queue ? (
+                          <Badge tone="amber">⏳ In the queue</Badge>
+                        ) : (
+                          <span className="text-xs text-gray-400">Not in queue</span>
+                        )}
+                      </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
                         {p.totalWins} / {p.totalMatches}
                       </td>
