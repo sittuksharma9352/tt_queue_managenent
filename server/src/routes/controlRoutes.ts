@@ -4,13 +4,14 @@ import { validateBody } from '../middleware/validate.js';
 import { isController } from '../services/controllerService.js';
 import type { EngineDeps } from '../services/engine/context.js';
 import * as matchService from '../services/matchService.js';
+import * as queueService from '../services/queueService.js';
 import * as viewService from '../services/viewService.js';
 import { HttpError } from '../utils/httpError.js';
-import { declareSchema, objectId, versionSchema } from '../validators/gameSchemas.js';
+import { declareSchema, objectId, userIdSchema, versionSchema } from '../validators/gameSchemas.js';
 
 /**
  * Result decisions for admins and the match controller. Nothing here can change the queue:
- * start the match on the table, confirm a reported result, reject it, or declare the winner. Also the join QR to show others.
+ * kick out a player who left, start the match on the table, confirm a reported result, reject it, or declare the winner. Also the join QR to show others.
  */
 export function createControlRouter(deps: EngineDeps, authenticate: RequestHandler): Router {
   const router = Router();
@@ -25,6 +26,12 @@ export function createControlRouter(deps: EngineDeps, authenticate: RequestHandl
   router.get('/qr', async (_req, res) => {
     res.set('Cache-Control', 'no-store');
     res.json(await currentJoinQr(deps));
+  });
+  /** Kick out a player who left without updating the app (waiting or at the table). */
+  router.post('/kick', validateBody(userIdSchema), async (req, res) => {
+    const by = req.user!.role === 'ADMIN' ? 'admin' : 'the match controller';
+    const result = await queueService.leaveQueue(deps, req.body.userId, { exitStatus: 'REMOVED', performedBy: req.user!.id, reason: `Removed by ${by}` });
+    res.json({ ...result, state: await state() });
   });
   router.post('/matches/:id/start', validateBody(versionSchema), async (req, res) => {
     await matchService.adminStartMatch(deps, req.user!.id, id(req.params.id), req.body.version);

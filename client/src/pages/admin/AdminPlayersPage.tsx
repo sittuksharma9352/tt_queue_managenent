@@ -18,12 +18,13 @@ import { adminApi } from '../../lib/adminApi';
 import { api } from '../../lib/api';
 import type { AdminPlayer } from '../../types/api';
 
-type Pending = { player: AdminPlayer; kind: 'suspend' | 'activate' | 'controller' | 'uncontroller' | 'demote' };
+type Pending = { player: AdminPlayer; kind: 'suspend' | 'activate' | 'controller' | 'uncontroller' | 'demote' | 'kick' };
 
 const PENDING_TEXT: Record<Pending['kind'], (n: string) => { title: string; body: string; label: string; danger: boolean }> = {
   suspend: (n) => ({ title: `Suspend ${n}?`, body: 'They are logged out everywhere, removed from the queue or table, and cannot log in until reactivated.', label: 'Suspend', danger: true }),
   activate: (n) => ({ title: `Reactivate ${n}?`, body: 'They can log in and join the queue again.', label: 'Reactivate', danger: false }),
   controller: (n) => ({ title: `Make ${n} the match controller?`, body: 'They can confirm who won while no admin is at the table. No queue or settings rights. The role ends when they leave the queue.', label: 'Make controller', danger: false }),
+  kick: (n) => ({ title: `Kick out ${n}?`, body: 'They are removed from the queue (or the table) so the game can go on. They can scan again to rejoin.', label: 'Kick out', danger: true }),
   uncontroller: (n) => ({ title: `Remove ${n} as match controller?`, body: 'They go back to being a regular player.', label: 'Remove controller', danger: false }),
   demote: (n) => ({ title: `Remove admin rights from ${n}?`, body: 'They become a regular player.', label: 'Remove admin', danger: false }),
 };
@@ -60,6 +61,13 @@ export function AdminPlayersPage() {
   const apply = async () => {
     if (!pending) return;
     const { player, kind } = pending;
+    if (kind === 'kick') {
+      if (await run('update', () => adminApi.removeFromQueue(player.id), `${player.name} was removed`)) {
+        setPending(null);
+        void table.refresh();
+      }
+      return;
+    }
     if (kind === 'controller' || kind === 'uncontroller') {
       const ok = await run('update', () => adminApi.setController(kind === 'controller' ? player.id : null), kind === 'controller' ? `${player.name} is now the match controller` : 'Controller removed');
       if (ok) {
@@ -162,6 +170,11 @@ export function AdminPlayersPage() {
                           {!p.queue && p.accountStatus === 'ACTIVE' && (
                             <Button size="sm" variant="secondary" loading={busy === `add-${p.id}`} onClick={() => void run(`add-${p.id}`, () => adminApi.addToQueue(p.id), `${p.name} added to the queue`)}>
                               Add to queue
+                            </Button>
+                          )}
+                          {p.queue && (
+                            <Button size="sm" variant="ghost" className="text-red-700 hover:bg-red-50" onClick={() => setPending({ player: p, kind: 'kick' })}>
+                              Kick out
                             </Button>
                           )}
                           {!self && (

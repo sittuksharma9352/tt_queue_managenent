@@ -57,7 +57,7 @@ export function MatchControls({ state, onChanged }: { state: TableState; onChang
       )}
       <div className="flex flex-wrap gap-2">
         {m.status === 'READY' && (
-          <Button onClick={() => setDialog('start')} loading={busy === 'start'}>
+          <Button onClick={() => void run('start', () => adminApi.startMatch(m.id, m.version), 'Match started')} loading={busy === 'start'}>
             ▶ Start now
           </Button>
         )}

@@ -6,7 +6,7 @@ import { Avatar } from '../ui/PlayerChip';
 
 const NAV = [
   { to: '/', label: 'Home', icon: '🏠', end: true },
-  { to: '/scan', label: 'Join', icon: '📷', end: false },
+  { to: '/scan', label: 'Scan', icon: '📷', end: false },
   { to: '/history', label: 'Results', icon: '🏆', end: false },
   { to: '/profile', label: 'Profile', icon: '👤', end: false },
 ];
@@ -72,9 +72,15 @@ export function AppShell() {
               end={n.end}
               className={({ isActive }) => `flex flex-1 flex-col items-center gap-0.5 py-2 text-xs font-medium ${isActive ? 'text-brand-800' : 'text-gray-500'}`}
             >
-              <span className="text-lg" aria-hidden="true">
-                {n.icon}
-              </span>
+              {n.to === '/scan' ? (
+                <span className="-mt-6 flex size-14 items-center justify-center rounded-full bg-brand-800 text-2xl shadow-lg ring-4 ring-white" aria-hidden="true">
+                  {n.icon}
+                </span>
+              ) : (
+                <span className="text-lg" aria-hidden="true">
+                  {n.icon}
+                </span>
+              )}
               {n.label}
             </NavLink>
           ))}

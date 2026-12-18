@@ -36,7 +36,6 @@ export function DashboardPage() {
           <p className="text-sm text-gray-500">Hi {user?.name.split(' ')[0]} 👋</p>
           <h1 className="text-2xl font-extrabold text-gray-900">Home</h1>
         </div>
-        <QuitButton me={me} onChanged={refreshAll} />
       </div>
 
       {(my.error || table.error) && <Alert tone="warning">Live data could not be refreshed. Showing the last known state.</Alert>}
@@ -45,12 +44,13 @@ export function DashboardPage() {
       {'isController' in me && me.isController && <JoinQrCard forController />}
 
       <StatusHero me={me} user={{ id: user!.id, name: user!.name }} onChanged={refreshAll} />
+      <QuitButton me={me} onChanged={refreshAll} />
 
       {/* Players in the match already see it above; everyone else sees who is playing. */}
       {table.data && !('match' in me && me.match) && <NowPlaying state={table.data} />}
 
       <section aria-label="Your statistics">
-        <h2 className="mb-2 text-sm font-semibold tracking-wide text-gray-500 uppercase">Your matches</h2>
+        <h2 className="mb-2 text-sm font-semibold tracking-wide text-gray-500 uppercase">My matches</h2>
         <StatsRow stats={me.stats} />
       </section>
     </div>

@@ -25,6 +25,7 @@ export const adminApi = {
 
 /** Result decisions open to admins and the match controller (never queue changes). */
 export const controlApi = {
+  kick: (userId: string) => post('/control/kick', { userId }),
   startMatch: (id: string, version?: number) => post(`/control/matches/${id}/start`, { version }),
   confirmResult: (id: string, version?: number) => post(`/control/matches/${id}/confirm-result`, { version }),
   rejectResult: (id: string, version?: number) => post(`/control/matches/${id}/reject-result`, { version }),

@@ -30,6 +30,7 @@ export const settingsUpdateSchema = z
       .object({
         autoRequeueLosers: z.boolean(),
         requeueRetiredChampions: z.boolean(),
+        autoStartMatches: z.boolean().optional(),
         checkInTimeoutSeconds: z.number().int().min(30).max(900),
         requireResultConfirmation: z.boolean(),
         qrMode: z.enum(QR_MODES),

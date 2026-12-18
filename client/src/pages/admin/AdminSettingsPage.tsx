@@ -17,6 +17,7 @@ interface Form {
   streakLimitOn: boolean;
   winnerStreakLimit: string;
   autoRequeueLosers: boolean;
+  autoStartMatches: boolean;
   requeueRetiredChampions: boolean;
   checkInTimeoutSeconds: string;
   requireResultConfirmation: boolean;
@@ -33,6 +34,7 @@ const toForm = (s: AdminSettings): Form => ({
   streakLimitOn: s.winnerStreakLimit !== null,
   winnerStreakLimit: String(s.winnerStreakLimit ?? 3),
   autoRequeueLosers: s.queueConfiguration.autoRequeueLosers,
+  autoStartMatches: s.queueConfiguration.autoStartMatches ?? true,
   requeueRetiredChampions: s.queueConfiguration.requeueRetiredChampions,
   checkInTimeoutSeconds: String(s.queueConfiguration.checkInTimeoutSeconds),
   requireResultConfirmation: s.queueConfiguration.requireResultConfirmation,
@@ -176,6 +178,7 @@ export function AdminSettingsPage() {
         winnerStreakLimit: form.streakLimitOn ? Number(form.winnerStreakLimit) : null,
         queueConfiguration: {
           autoRequeueLosers: form.autoRequeueLosers,
+          autoStartMatches: form.autoStartMatches,
           requeueRetiredChampions: form.requeueRetiredChampions,
           checkInTimeoutSeconds: Number(form.checkInTimeoutSeconds),
           requireResultConfirmation: form.requireResultConfirmation,
@@ -216,6 +219,7 @@ export function AdminSettingsPage() {
               </div>
             )}
             <Toggle label="Re-queue retired champions" description="Champions who hit the streak limit go back to the end of the queue." checked={form.requeueRetiredChampions} onChange={(v) => set('requeueRetiredChampions', v)} />
+            <Toggle label="Start matches automatically" description="The match starts as soon as 4 players are set – no check-in." checked={form.autoStartMatches} onChange={(v) => set('autoStartMatches', v)} />
             <Toggle label="Re-queue losers automatically" description="Losing players rejoin the end of the queue without scanning again." checked={form.autoRequeueLosers} onChange={(v) => set('autoRequeueLosers', v)} />
             <Toggle label="Admin must confirm results" description="A reported result waits for an admin to confirm it. Off: it counts immediately." checked={form.requireResultConfirmation} onChange={(v) => set('requireResultConfirmation', v)} />
             <Toggle label="Allow admins to re-pair players" checked={form.allowManualAssignment} onChange={(v) => set('allowManualAssignment', v)} />

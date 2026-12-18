@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { useAuth } from '../../context/AuthContext';
 import { useAction } from '../../hooks/useAction';
+import { KickList } from './KickList';
 import { controlApi } from '../../lib/adminApi';
 import { teamNames } from '../../lib/format';
 import type { TableState } from '../../types/api';
@@ -12,6 +14,7 @@ type Pending = null | { kind: 'start' } | { kind: 'confirm' } | { kind: 'reject'
 export function ControllerPanel({ state, onChanged }: { state: TableState; onChanged: () => void }) {
   const { busy, run } = useAction(onChanged);
   const [pending, setPending] = useState<Pending>(null);
+  const { user } = useAuth();
   const m = state.currentMatch;
   const canDecide = m?.id && ['IN_PROGRESS', 'RESULT_PENDING', 'DISPUTED', 'PAUSED'].includes(m.status);
   const report = m?.resultReport ?? null;
@@ -38,7 +41,7 @@ export function ControllerPanel({ state, onChanged }: { state: TableState; onCha
           <p className="text-sm text-gray-800">
             Next match: <strong>{team('A')}</strong> vs <strong>{team('B')}</strong>
           </p>
-          <Button className="w-full" onClick={() => setPending({ kind: 'start' })}>
+          <Button className="w-full" loading={busy === 'start'} onClick={() => void run('start', () => controlApi.startMatch(m.id!, m.version), 'Match started')}>
             ▶ Start the match
           </Button>
         </div>
@@ -71,6 +74,7 @@ export function ControllerPanel({ state, onChanged }: { state: TableState; onCha
           </div>
         </div>
       )}
+      <KickList state={state} selfId={user?.id ?? ''} onChanged={onChanged} />
       <ConfirmDialog
         open={pending !== null}
         title={

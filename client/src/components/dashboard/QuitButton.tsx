@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { api, errorMessage } from '../../lib/api';
 import { useToast } from '../../context/ToastContext';
 import type { MyStatus } from '../../types/api';
-import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 
 function explain(me: Exclude<MyStatus, { status: 'NOT_IN_QUEUE' }>): { title: string; body: string; label: string } {
@@ -27,9 +26,13 @@ export function QuitButton({ me, onChanged }: { me: MyStatus; onChanged: () => v
   const text = explain(me);
   return (
     <>
-      <Button variant="ghost" className="text-red-700 hover:bg-red-50" onClick={() => setOpen(true)}>
-        {text.label}
-      </Button>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="w-full rounded-xl border-2 border-red-600 bg-red-50 px-4 py-3 text-base font-bold text-red-700 hover:bg-red-100"
+      >
+        🚪 {text.label}
+      </button>
       <ConfirmDialog
         open={open}
         title={text.title}

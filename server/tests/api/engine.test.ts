@@ -157,7 +157,7 @@ describe('FIFO allocation and match formation', () => {
   });
 
   it('with singles disabled, 3 players wait; enabling singles starts a match immediately', async () => {
-    await SettingsModel.create({ key: 'global', allowSingles: false });
+    await SettingsModel.updateOne({ key: 'global' }, { $set: { allowSingles: false } });
     const players = await createPlayers(ctx.config, pNames(3));
     await joinInOrder(players);
     expect((await api.state(admin)).currentMatch).toBeNull();
@@ -316,7 +316,37 @@ describe('winner stays', () => {
   });
 });
 
+describe('auto-start (default on)', () => {
+  it('starts the match as soon as four players are set, with no check-in', async () => {
+    await SettingsModel.updateOne({ key: 'global' }, { $set: { 'queueConfiguration.autoStartMatches': true, allowSingles: false } });
+    const players = await createPlayers(ctx.config, pNames(4));
+    await joinInOrder(players.slice(0, 3));
+    expect((await api.state(admin)).currentMatch).toBeNull();
+    await joinInOrder(players.slice(3));
+    const m = (await api.state(admin)).currentMatch;
+    expect(m.status).toBe('IN_PROGRESS');
+    expect((await api.me(players[0]!)).status).toBe('ON_TABLE');
+  });
+});
+
 describe('match controller', () => {
+  it('the controller and admins can kick out any player; other players cannot', async () => {
+    const players = await createPlayers(ctx.config, pNames(6));
+    await joinInOrder(players); // P1+P2 vs P3+P4 on the table, P5+P6 waiting
+    await checkInAll(players);
+    await api.admin(admin, 'post', '/controller', { userId: players[4]!.id }).expect(200);
+
+    await api.control(players[0]!, '/kick', { userId: players[5]!.id }).expect(403);
+    await api.control(players[4]!, '/kick', { userId: players[5]!.id }).expect(200); // waiting player
+    expect((await api.me(players[5]!)).status).toBe('NOT_IN_QUEUE');
+    await api.control(players[4]!, '/kick', { userId: players[0]!.id }).expect(200); // player at the table
+    expect((await api.me(players[0]!)).status).toBe('NOT_IN_QUEUE');
+    const log = await ActivityLogModel.findOne({ userId: players[5]!.id, performedBy: players[4]!.id }).lean();
+    expect(log).toBeTruthy();
+    await api.control(admin, '/kick', { userId: players[1]!.id }).expect(200);
+    expect((await api.me(players[1]!)).status).toBe('NOT_IN_QUEUE');
+  });
+
   it('the controller can start the match on the table; other players cannot', async () => {
     const players = await createPlayers(ctx.config, pNames(5));
     await joinInOrder(players);

@@ -173,11 +173,15 @@ async function createMatch(ctx: TxContext, state: TableState, plan: PlannedMatch
   };
   ctx.log({ action: 'MATCH_CREATED', sessionId: gs._id, matchId: match!._id, newState: payload });
   ctx.emit('match:ready', payload);
-  ctx.notify(plan.called, `Match #${matchNumber} is ready! Go to the table and check in within ${Math.round(timeout / 60)} min.`, {
-    kind: 'MATCH_READY',
-    matchId: String(match!._id),
-  });
+  const autoStart = state.settings.queueConfiguration?.autoStartMatches ?? true;
+  ctx.notify(
+    plan.called,
+    autoStart
+      ? `Match #${matchNumber} is starting – go to the table now!`
+      : `Match #${matchNumber} is ready! Go to the table and check in within ${Math.round(timeout / 60)} min.`,
+    { kind: 'MATCH_READY', matchId: String(match!._id) },
+  );
 
   const everyoneHere = [...plan.teamA, ...plan.teamB].every((id) => champions.includes(id) || preChecked.includes(id));
-  if (everyoneHere) await startMatch(ctx, gs._id, null);
+  if (autoStart || everyoneHere) await startMatch(ctx, gs._id, null);
 }

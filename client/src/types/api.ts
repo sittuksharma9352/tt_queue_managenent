@@ -192,6 +192,7 @@ export type QrMode = 'ROTATING' | 'STATIC' | 'BOTH';
 
 export interface QueueConfiguration {
   autoRequeueLosers: boolean;
+  autoStartMatches?: boolean;
   requeueRetiredChampions: boolean;
   checkInTimeoutSeconds: number;
   requireResultConfirmation: boolean;

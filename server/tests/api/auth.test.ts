@@ -96,7 +96,7 @@ describe('POST /api/auth/register', () => {
   });
 
   it('enforces the allowed company email domains setting', async () => {
-    await SettingsModel.create({ key: 'global', queueConfiguration: { allowedEmailDomains: ['company.com'] } });
+    await SettingsModel.updateOne({ key: 'global' }, { $set: { 'queueConfiguration.allowedEmailDomains': ['company.com'] } });
     await request(app).post('/api/auth/register').send({ ...validPlayer(1), email: 'x@gmail.com' }).expect(400);
     await request(app).post('/api/auth/register').send(validPlayer(1)).expect(201);
   });

@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import mongoose from 'mongoose';
-import { afterAll, afterEach, beforeAll, inject } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, inject } from 'vitest';
 import type { AppConfig } from '../../src/config/appConfig.js';
 import { connectDatabase } from '../../src/config/db.js';
+import { SettingsModel } from '../../src/models/Settings.js';
 import { createApp } from '../../src/app.js';
 import { createEngineDeps, type EngineDeps } from '../../src/services/engine/context.js';
 import { EventBus, type AppEvent } from '../../src/realtime/events.js';
@@ -32,6 +33,10 @@ export function buildTestConfig(overrides: Partial<AppConfig> = {}): AppConfig {
 export function useTestDatabase(): void {
   beforeAll(async () => {
     await connectDatabase(inject('mongoUri'), `tt_test_${randomUUID().slice(0, 8)}`);
+  });
+  // Most engine tests walk through the check-in step, so auto-start is off unless a test turns it on.
+  beforeEach(async () => {
+    await SettingsModel.updateOne({ key: 'global' }, { $set: { 'queueConfiguration.autoStartMatches': false } }, { upsert: true });
   });
   afterEach(async () => {
     const collections = await mongoose.connection.db!.collections();

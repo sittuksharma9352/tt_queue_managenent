@@ -9,6 +9,8 @@ const queueConfigurationSchema = new Schema(
     // Losers go straight back to the end of the queue (no need to scan again).
     autoRequeueLosers: { type: Boolean, default: true },
     requeueRetiredChampions: { type: Boolean, default: true },
+    // Start a match as soon as its players are set (no check-in step).
+    autoStartMatches: { type: Boolean, default: true },
     checkInTimeoutSeconds: { type: Number, default: 120, min: 30, max: 900 },
     requireResultConfirmation: { type: Boolean, default: true },
     qrMode: { type: String, enum: QR_MODES, default: 'ROTATING' },

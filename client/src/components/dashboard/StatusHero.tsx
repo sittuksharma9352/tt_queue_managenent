@@ -25,7 +25,7 @@ export function StatusHero({ me, user, onChanged }: Props) {
               Scan the QR code at the table. You'll be added to the queue automatically and get a partner.
             </p>
           </div>
-          <Link to="/scan" className="rounded-xl bg-accent-300 px-5 py-3 text-sm font-bold text-brand-950 hover:bg-accent-200">
+          <Link to="/scan" className="w-full rounded-xl bg-accent-300 px-5 py-4 text-center text-lg font-bold text-brand-950 hover:bg-accent-200 sm:w-auto">
             📷 Scan QR code
           </Link>
         </div>
@@ -74,7 +74,7 @@ export function StatusHero({ me, user, onChanged }: Props) {
         </div>
         <div className="space-y-4 p-5">
           <div>
-            <p className="text-xs font-semibold tracking-wide text-gray-500 uppercase">Your turn comes after</p>
+            <p className="text-xs font-semibold tracking-wide text-gray-500 uppercase">You play after</p>
             {afterText ? (
               <p className="mt-1 text-lg font-bold text-gray-900">{afterText}</p>
             ) : (
@@ -82,16 +82,6 @@ export function StatusHero({ me, user, onChanged }: Props) {
             )}
           </div>
           <WaitCountdown startAt={me.estimatedStartAt} averageMatchSeconds={me.averageMatchSeconds} />
-          <dl className="grid grid-cols-2 gap-2">
-            <div className="rounded-xl bg-gray-50 p-3 text-center ring-1 ring-gray-200">
-              <dt className="text-xs text-gray-500">Players before you</dt>
-              <dd className="text-2xl font-bold text-brand-900 tabular-nums">{me.playersAhead ?? 0}</dd>
-            </div>
-            <div className="rounded-xl bg-gray-50 p-3 text-center ring-1 ring-gray-200">
-              <dt className="text-xs text-gray-500">Players after you</dt>
-              <dd className="text-2xl font-bold text-brand-900 tabular-nums">{me.playersBehind ?? 0}</dd>
-            </div>
-          </dl>
           <div>
             <p className="mb-2 text-xs font-semibold tracking-wide text-gray-500 uppercase">Your partner</p>
             {me.partner ? (
