@@ -1,0 +1,442 @@
+=====================================================================
+ TT ARENA - OFFICE TABLE TENNIS QUEUE MANAGEMENT
+ TESTING REQUIREMENTS (User, Admin and Controller modules)
+=====================================================================
+
+Document purpose : What the testing team must check before sign-off.
+Application URL  : https://tt-arena.onrender.com
+TV board         : https://tt-arena.onrender.com/display?key=<display key>
+                   (the full link is in Admin > Settings & QR)
+Version tested   : main branch, commit 00db214 or later
+
+---------------------------------------------------------------------
+0. HOW TO USE THIS DOCUMENT
+---------------------------------------------------------------------
+- Every test has an ID (for example USR-12). Note Pass / Fail / Blocked
+  against each ID, plus a screenshot and the steps for every failure.
+- "Expected" is the correct behaviour. Anything else is a bug.
+- Test on at least: Android Chrome, iPhone Safari, and a desktop
+  browser (Chrome or Edge). Test the TV board on a large screen.
+- Most features update LIVE (no refresh). Whenever a test says
+  "other screens", keep a second phone / browser open and confirm it
+  updates on its own within about 2 seconds.
+- The free server sleeps rarely. If the very first page load takes
+  30-60 seconds, note it, but it is not a functional failure.
+
+Test data you need
+- 1 admin account (provided by the product owner - never share the
+  password in bug reports).
+- At least 8 player accounts (P1 ... P8). Use a mix: some registered
+  with phone only, some with email only, some with both.
+- 2-4 phones and 1 laptop/TV. More phones = easier queue tests.
+- Before a test round the admin can press "Close session now"
+  (Admin > Live control) to start from an empty queue.
+
+---------------------------------------------------------------------
+1. ROLES AND RESPONSIBILITIES
+---------------------------------------------------------------------
+1.1 PLAYER (every registered user)
+    - Registers / logs in with phone number or email + password.
+    - Joins the queue only by scanning the QR code at the table.
+    - Sees: their turn number, who they play after, estimated wait,
+      their partner, the match on the table, their wins / matches.
+    - Can leave the queue / match at any time (big red button).
+    - Can report the result of a match they played in.
+    - CANNOT: change the queue order, choose a partner, start a match,
+      confirm results, remove other players.
+
+1.2 ADMIN
+    - Created by the system owner (no public sign-up as admin).
+    - Full control: live table, queue, players, results, settings,
+      QR codes, TV board, activity log, analytics.
+    - Can also play: "Join the queue myself (no scan)" button.
+    - Makes / removes the Match Controller.
+    - Admin pages: Live control, Results, Players, Settings & QR,
+      Activity log, Analytics.
+
+1.3 MATCH CONTROLLER (a player chosen by the admin)
+    - Exists so matches can be run when no admin is at the table.
+    - Must be someone who is in the queue or playing at that moment.
+      The role ends automatically when that person leaves the queue.
+    - Only ONE controller at a time.
+    - Can: start the match on the table, confirm / reject a reported
+      result, declare the winner, kick out any player (someone who
+      left without pressing Leave), show the join QR code on their own
+      phone, open the TV board with result buttons.
+    - CANNOT: change settings, add players to the queue, re-pair
+      partners, cancel / forfeit / replace in a match, open any
+      admin page, make another controller.
+
+1.4 TV BOARD (public screen, no login)
+    - Shows the table, the queue (up next), latest results and the
+      join QR code. Shows names only - never emails, phones or ids.
+    - Result buttons appear ONLY when the person viewing it is logged
+      in as admin or as the current controller.
+
+---------------------------------------------------------------------
+2. CORE BUSINESS RULES (the rules every module must respect)
+---------------------------------------------------------------------
+R1  One table, maximum 4 players on it (doubles: 2 vs 2).
+R2  Doubles always. Singles is a setting ("Allow singles") and is
+    currently OFF - with it OFF, a match never starts with < 4.
+R3  Strict first-come-first-served (FIFO). Your turn number is decided
+    by when you scanned. Nobody can jump the queue.
+R4  Automatic partners: 1st waiting player is paired with the 2nd,
+    3rd with 4th, and so on. A pair is never broken by the system.
+R5  If your partner leaves, you keep your place and get the next
+    unpaired player as your new partner.
+R6  Winner stays: the winning team keeps the table ("Champions") and
+    plays the next team in the queue. The streak counts their wins.
+R7  Losers go back to the END of the queue automatically (setting
+    "Re-queue losers automatically", currently ON).
+R8  Auto-start (setting ON): as soon as 4 players are set, the match
+    starts - no confirmation needed.
+R9  A reported result must be confirmed by an admin or the controller
+    (setting "Admin must confirm results", currently ON).
+R10 Daily reset: every day at the reset time (default 19:00, Asia/
+    Kolkata) the session closes and the queue is cleared.
+R11 Optional streak limit: champions leave after N wins in a row
+    (OFF by default).
+R12 The join QR code changes every 60 seconds (rotating mode); a
+    photo of an old code must not work.
+
+---------------------------------------------------------------------
+3. USER (PLAYER) MODULE
+---------------------------------------------------------------------
+3.1 Registration
+USR-01  Register with name + phone only (email empty) + password.
+        Expected: account created, logged in, lands on Home.
+USR-02  Register with name + email only (phone empty).
+        Expected: account created.
+USR-03  Register with both phone and email. Expected: created.
+USR-04  Register with neither phone nor email.
+        Expected: error "Enter a phone number or an email". Not created.
+USR-05  Phone formats: "9876543210", "+91 98765 43210", "09876543210",
+        "98765-43210" are all the SAME number.
+        Expected: second registration with the same number in any
+        format is rejected ("Phone number is already registered").
+USR-06  Invalid phone (fewer than 10 digits, letters).
+        Expected: "Enter a valid phone number".
+USR-07  Duplicate email (also try different upper/lower case).
+        Expected: "Email is already registered".
+USR-08  Password rules: under 8 characters, no number, or no letter.
+        Expected: rejected with a clear message.
+USR-09  "Show password" checkbox shows / hides the password.
+USR-10  Name shorter than 2 characters. Expected: rejected.
+USR-11  If an admin set "Allowed email domains" (Settings), a phone-only
+        or other-domain sign-up is rejected with "Please register with
+        your company email address". (Reset the setting after the test.)
+
+3.2 Login / logout / session
+USR-12  Log in with phone number (try each format from USR-05).
+USR-13  Log in with email (any upper/lower case).
+USR-14  Wrong password and unknown user show the SAME message
+        ("Wrong email/phone or password") - no hint which one is wrong.
+USR-15  More than 20 failed logins in 15 minutes from one device.
+        Expected: "Too many attempts" (rate limit).
+USR-16  Close the browser and reopen: still logged in.
+USR-17  Log out (Profile page / header). Expected: back to login;
+        pressing Back does not show private data.
+USR-18  A suspended account cannot log in (see ADM-P04) and a logged-in
+        user who gets suspended is logged out automatically.
+USR-19  Opening a QR link while logged out asks for login, and after
+        login the player joins the queue directly.
+
+3.3 Joining the queue (QR scan)
+USR-20  Home (not in queue) shows "Want to play?" and a big
+        "Scan QR code" button; bottom bar has a raised Scan button.
+USR-21  Scan the TV / printed QR with the in-app scanner.
+        Expected: "You're in the queue!", Home shows turn number.
+USR-22  Scan the QR with the phone's normal camera app and open the
+        link. Expected: same result as USR-21.
+USR-23  Scan again while already in the queue / playing.
+        Expected: "You're already in the queue" - no duplicate entry.
+USR-24  Take a photo of the QR, wait more than 60 seconds, scan the
+        photo. Expected: "The code on the display changes every
+        minute - scan it again". Not joined.
+USR-25  Scan a random / non TT Arena QR code.
+        Expected: "That QR code is not a TT Arena table code."
+USR-26  Camera permission denied. Expected: clear message, and the
+        hint to use the phone's camera app instead.
+
+3.4 Home screen while waiting ("Mera number kab aayega")
+USR-27  "YOUR TURN" big number = position of your team in the queue.
+        Verify against the TV board "Up next" list.
+USR-28  "You play after" shows the team ahead of you, or "You're next
+        - right after the match on the table now".
+USR-29  Estimated wait countdown is shown and reduces over time
+        (about 6 minutes per match ahead - it is an estimate).
+USR-30  "Your partner" shows the partner's name; when alone it shows
+        "Waiting for a partner - the next player who joins...".
+USR-31  "Alert me when it's my turn" button: allows notifications.
+        Expected: when the player becomes next / is called to the
+        table the phone vibrates (Android), beeps, the tab title
+        flashes, and a notification appears if the app is in the
+        background. (iPhone: notifications only work when the app is
+        added to the Home Screen; vibration is not supported.)
+USR-32  "On the table" card shows who is playing now.
+USR-33  "My matches" shows Won and Played; both update after a match.
+USR-34  All of the above update live when others join/leave - no
+        refresh needed.
+
+3.5 Playing a match
+USR-35  When called, Home shows "Your match" with both teams.
+USR-36  Report the result: "We won" / "They won" (scores optional).
+        Expected: shows "waiting for confirmation"; admin/controller
+        is notified. Players CANNOT confirm it themselves.
+USR-37  After confirmation: winner sees "You won! You stay on the
+        table (streak N)"; loser sees "You have been added back to the
+        end of the queue" and a new turn number.
+USR-38  Win/Played counters and the Results page update.
+
+3.6 Leaving ("leave ka option highlighted ho")
+USR-39  Big red "Leave queue" button is always visible under the
+        status card. A confirmation dialog appears before leaving.
+USR-40  Leave while waiting: removed; partner keeps their place and
+        gets the next unpaired player (R5).
+USR-41  Leave after being called but before the match starts
+        ("Withdraw"): match is re-formed with the next player; the
+        others keep their priority.
+USR-42  Leave during a match ("Leave match"): match is PAUSED and the
+        admin decides (forfeit / replace / cancel).
+USR-43  Champion leaves between matches ("Leave table"): the partner
+        keeps the table and gets the next available partner.
+USR-44  A kicked-out player (see CTL-07 / ADM-Q03) sees "You were
+        removed from the queue by ... Scan the QR code again to rejoin."
+
+3.7 Other player pages
+USR-45  Results page: past matches with winners, scores and time;
+        older results load (Load more).
+USR-46  Profile page: own name, phone or email, member since, stats,
+        recent matches, leaderboard, Log out.
+USR-47  A player typing /admin in the URL is NOT allowed in (redirect
+        or "not allowed"). Admin APIs return 403 for players.
+
+---------------------------------------------------------------------
+4. QUEUE MANAGEMENT AND PARTNER ASSIGNMENT (cross-module scenarios)
+---------------------------------------------------------------------
+Run these with real phones; check Home of each player, the admin Live
+control page and the TV board each time.
+
+Q-01  Empty table, P1 joins. Expected: P1 turn 1, no partner, no match.
+Q-02  P2 joins. Expected: P1 + P2 are partners (turn 1). No match yet
+      (singles OFF).
+Q-03  P3 joins. Expected: P3 turn 2, waiting for a partner.
+Q-04  P4 joins. Expected: P3 + P4 partners; match starts AUTOMATICALLY:
+      (P1+P2) vs (P3+P4). Status "Now playing" everywhere.
+Q-05  P5, P6 join during the match. Expected: P5+P6 pair, turn 1,
+      "You're next - right after the match on the table now".
+Q-06  Result confirmed (P1+P2 win). Expected: P1+P2 = Champions,
+      streak 1. P3, P4 go to the END of the queue (after P5+P6).
+      Next match (P1+P2) vs (P5+P6) starts automatically.
+Q-07  FIFO check: join order P7 then P8. P7 must always be ahead of
+      P8; the turn number never jumps backwards for a waiting player.
+Q-08  Partner leaves while waiting: P5 leaves before being called.
+      Expected: P6 keeps turn 1 and is paired with the next unpaired
+      player; nobody behind moves ahead of P6.
+Q-09  Odd number waiting: last player shows "waiting for a partner";
+      the next person to join becomes their partner.
+Q-10  Champion leaves between matches: remaining champion keeps the
+      table and gets the next available partner.
+Q-11  Both champions leave: table becomes free and the next two teams
+      play.
+Q-12  Streak limit (enable in Settings, e.g. 2): after 2 wins in a row
+      champions leave the table and (if "Re-queue retired champions"
+      is ON) go to the end of the queue. Disable after the test.
+Q-13  Turn "Re-queue losers automatically" OFF: losers leave the queue
+      and must scan again. Turn it back ON after the test.
+Q-14  Turn "Start matches automatically" OFF: when 4 players are set
+      the match is READY (players to the table, check-in timer).
+      Players who do not check in within the check-in time are removed
+      ("You missed the check-in"). Turn it back ON after the test.
+Q-15  Allow singles ON: with only 2-3 players waiting a 1v1 starts.
+      Doubles is still preferred when 4 are available. Turn it back
+      OFF after the test.
+Q-16  Two players scan at the same second: both join, no duplicates,
+      distinct turn numbers.
+Q-17  Daily reset: at the reset time the session closes, queue empties,
+      an unfinished match is cancelled. (Can be tested by setting the
+      reset time 2 minutes ahead, then restoring 19:00.)
+Q-18  Network drop: turn phone Wi-Fi off for 30 seconds and back on.
+      Expected: "Reconnecting" then live data again, correct state.
+
+---------------------------------------------------------------------
+5. ADMIN MODULE
+---------------------------------------------------------------------
+5.1 Access
+ADM-01  Admin logs in with the same login page; an "Admin" tab appears.
+ADM-02  Admin pages are not reachable by players or the controller.
+ADM-03  Admin can still use all player features; "Join the queue
+        myself (no scan)" on Home and Scan adds the admin to the queue
+        without a QR code. Hidden for players.
+
+5.2 Live control
+ADM-L01 "On the table" card shows the current match, its status and
+        timer; queue is shown right BELOW it ("Queue - N waiting").
+ADM-L02 Start match (when auto-start is OFF): starts immediately,
+        no confirmation dialog.
+ADM-L03 Confirm a reported result / Reject it (players report again).
+ADM-L04 Declare winner directly (no report needed).
+ADM-L05 Paused match (a player left): Forfeit (leaver's team loses),
+        Replace player (pick a waiting player), Cancel match
+        (challengers return with original priority, champions keep the
+        table).
+ADM-L06 Add a player to the queue by searching name / phone / email
+        (for players without a phone). Skips the QR check.
+ADM-L07 Remove (kick) a player from the queue - see ADM-Q03.
+ADM-L08 Re-pair two waiting players (only if "Allow admins to re-pair
+        players" is ON). Their old partners become unpaired.
+ADM-L09 Join QR card shows the live rotating QR code.
+ADM-L10 Match controller card: choose a player (only people in the
+        queue / playing are offered) and press Make controller.
+ADM-L11 Close session now: confirm dialog; queue cleared, match
+        cancelled, champions lose their streak.
+ADM-L12 "Open TV board (with result buttons)" opens /display in a new
+        tab with the QR and the admin result panel (see section 7).
+
+5.3 Players page
+ADM-P01 "Queue right now" card at the top: who is on the table and the
+        waiting order.
+ADM-P02 Table of players with columns Player | Role | Right now | W/P |
+        Actions; "Right now" shows Playing now / Next up / Waiting -
+        turn N / Not in queue; rows sorted by turn.
+ADM-P03 Search by name, phone or email; filters work.
+ADM-P04 Suspend a player: they are logged out, cannot log in, and are
+        removed from the queue. Reactivate restores access.
+ADM-P05 Make controller / Remove controller buttons work and the role
+        badge updates.
+ADM-P06 Kick out a player who is in the queue.
+ADM-P07 Admin cannot suspend or change their own role.
+
+5.4 Results page
+ADM-R01 All matches listed with teams, winner and score;
+        older matches load correctly.
+
+5.5 Settings & QR
+ADM-S01 Every setting saves and shows "Saved"; reload keeps values:
+        Allow singles, Limit winning streak (1-50), Re-queue retired
+        champions, Start matches automatically, Re-queue losers
+        automatically, Admin must confirm results, Allow admins to
+        re-pair players, Check-in time (30-900 s), Daily reset time,
+        Time zone, QR mode (Rotating / Static / Both), QR rotation
+        (15-600 s), Allowed email domains.
+ADM-S02 Out-of-range values are rejected with a message.
+ADM-S03 Static QR (printable): "Replace the printed QR code" makes the
+        old printed code stop working.
+ADM-S04 "Generate a new display link": the old TV link stops showing
+        the QR ("no longer valid"); the new one works.
+ADM-S05 Turning "Admin must confirm results" OFF: a player's report
+        counts immediately. Turn it back ON.
+
+5.6 Activity log and Analytics
+ADM-A01 Activity log shows registrations and session open/close with
+        player names (not ids); newest first; pagination.
+ADM-A02 Analytics charts and leaderboard load and match the Results.
+
+---------------------------------------------------------------------
+6. CONTROLLER MODULE
+---------------------------------------------------------------------
+Setup: Admin makes P1 (who is in the queue) the controller.
+CTL-01  P1 gets the message "An admin made you the match controller"
+        and their Home shows the "You're the match controller" panel
+        plus a join QR card. Other players see "Results decided by P1".
+CTL-02  Only a player in the queue / playing can be made controller.
+        A player not in the queue cannot be chosen.
+CTL-03  Controller's QR card: shows the live join QR code. Another
+        player scans it from the controller's phone and joins.
+CTL-04  Start the match (when READY): starts immediately.
+CTL-05  When a result is reported: Confirm / Reject buttons work.
+CTL-06  "Who won?" - controller can declare the winner directly
+        (confirmation dialog first).
+CTL-07  "Someone left? Kick them out": list of everyone on the table
+        and in the queue (not the controller themself). Kick out asks
+        for confirmation; the player is removed and notified.
+CTL-08  Controller CANNOT: open /admin pages, change settings, add
+        players, re-pair, cancel / forfeit / replace. Direct API calls
+        to admin endpoints return 403.
+CTL-09  A normal player (not controller) calling the controller
+        actions gets 403 "NOT_CONTROLLER"; logged-out gets 401.
+CTL-10  Admin presses Remove controller: P1 gets "You are no longer the
+        match controller" and the panel disappears immediately.
+CTL-11  Controller leaves the queue (or is kicked / loses and is not
+        re-queued): the controller role ends automatically.
+CTL-12  Making P2 controller removes the role from P1 (only one).
+CTL-13  "TV board" link in the controller panel opens /display with
+        the QR and the controller result panel (see section 7).
+
+---------------------------------------------------------------------
+7. TV BOARD (/display)
+---------------------------------------------------------------------
+TV-01  Opened with the key link (no login): shows Now playing (with
+       timer), Up next (first 6 teams), Latest results, the rotating QR
+       with a progress bar, clock, Live dot, Full screen button.
+TV-02  No emails, phone numbers or ids appear anywhere on the board.
+TV-03  Without a key and without login: shows "This screen has no
+       display key" instead of the QR. The rest of the board works.
+TV-04  Updates live: join, leave, match start, results.
+TV-05  Mouse pointer hides after 3 seconds; the screen stays awake.
+TV-06  Logged-in ADMIN opens the board: panel "Admin - only you see
+       this" under the match with "Who won?" team buttons, "Start the
+       match" when READY, and "Confirm" when a result was reported.
+       After confirming, the board updates (winners = Champions, next
+       match starts).
+TV-07  Logged-in CONTROLLER: same panel labelled "Match controller".
+TV-08  Logged-in normal player opening /display: NO result panel.
+TV-09  The public office TV (not logged in) NEVER shows the panel.
+
+---------------------------------------------------------------------
+8. NOTIFICATIONS (check each one reaches the right person)
+---------------------------------------------------------------------
+N-01  Called to the table / match starting -> the 4 players.
+N-02  You're next -> alert on the waiting player's phone.
+N-03  Result reported -> admins (and the controller panel updates).
+N-04  Result rejected -> the players of that match.
+N-05  Won / lost / re-queued messages -> the players of that match.
+N-06  Partner left / new partner -> the affected partner.
+N-07  Kicked out -> the removed player.
+N-08  Made / removed as controller -> that player.
+N-09  Missed check-in (auto-start OFF) -> the removed player.
+N-10  Match paused because someone left -> admins.
+
+---------------------------------------------------------------------
+9. SECURITY AND PRIVACY CHECKS
+---------------------------------------------------------------------
+SEC-01 Passwords are never shown or returned by the API.
+SEC-02 Players cannot call /api/admin/* (403) or /api/control/* unless
+       they are the controller (403). Logged out = 401.
+SEC-03 Changing turn numbers / partner / user id in the browser
+       (developer tools) has no effect - the server decides everything.
+SEC-04 The TV display key is never shown to players or the controller.
+SEC-05 Public TV data contains names only.
+SEC-06 Login rate limit works (USR-15).
+SEC-07 The site is HTTPS only.
+
+---------------------------------------------------------------------
+10. USABILITY / NON-FUNCTIONAL
+---------------------------------------------------------------------
+UX-01  A first-time player can sign up, scan and join in under 1 minute
+       without help.
+UX-02  On a phone the player can answer at a glance: my turn number,
+       my partner, my wins, how to leave, how to scan.
+UX-03  All buttons are big enough to tap; no text cut off on a small
+       phone (375 px wide) or overflowing on a TV.
+UX-04  Live updates arrive within about 2 seconds on all screens.
+UX-05  Pages load in under 3 seconds on office Wi-Fi (after the server
+       is awake).
+UX-06  Works in portrait and landscape; the TV board fits a 16:9 screen
+       in full screen.
+
+---------------------------------------------------------------------
+11. BUG REPORT FORMAT
+---------------------------------------------------------------------
+Test ID / Title / Device + browser / Account used (role, not password)
+/ Steps / Expected / Actual / Screenshot or video / Time it happened.
+Severity: Critical (queue order wrong, wrong winner, data lost, security)
+          High (feature does not work), Medium (works with workaround),
+          Low (cosmetic / text).
+
+After testing, restore the default settings:
+Allow singles OFF, Streak limit OFF, Start matches automatically ON,
+Re-queue losers ON, Admin must confirm results ON, Daily reset 19:00,
+Allowed email domains empty, and close the session.
+=====================================================================
