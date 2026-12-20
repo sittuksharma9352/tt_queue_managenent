@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { DisplayQrPanel } from '../components/display/DisplayQrPanel';
+import { DisplayResultControls } from '../components/display/DisplayResultControls';
 import { Logo } from '../components/layout/Logo';
+import { useAuth } from '../context/AuthContext';
 import { useRealtime } from '../context/RealtimeContext';
 import { useCountdown } from '../hooks/useCountdown';
 import { useElapsed } from '../hooks/useElapsed';
@@ -196,6 +198,7 @@ export function DisplayPage() {
   const [params] = useSearchParams();
   const key = params.get('key');
   const { connected } = useRealtime();
+  const { user } = useAuth();
   const table = useLiveResource(async () => (await api.get<TableState>('/public/state')).data);
   const idle = useWakeLockAndIdleCursor();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -241,10 +244,11 @@ export function DisplayPage() {
         <main className="grid flex-1 gap-[1.5vw] lg:grid-cols-[1fr_minmax(260px,28vw)]">
           <div className="flex min-w-0 flex-col gap-[1.5vw]">
             <NowPlaying match={s.currentMatch} champions={s.champions} />
+            <DisplayResultControls onChanged={() => void table.refresh()} />
             <Queue groups={s.upcoming} waitingCount={s.waitingCount} />
           </div>
           <aside className="mx-auto flex w-full max-w-md flex-col gap-[1.5vw] lg:max-w-none">
-            <DisplayQrPanel displayKey={key} />
+            <DisplayQrPanel displayKey={key} viaLogin={!!user} />
             <Recent results={s.recentResults} />
           </aside>
         </main>

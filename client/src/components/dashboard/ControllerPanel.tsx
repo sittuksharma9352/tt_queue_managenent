@@ -35,7 +35,12 @@ export function ControllerPanel({ state, onChanged }: { state: TableState; onCha
 
   return (
     <section aria-label="Match controller" className="rounded-2xl bg-white p-4 ring-2 ring-brand-700">
-      <h2 className="text-sm font-semibold tracking-wide text-brand-800 uppercase">🎮 You're the match controller</h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold tracking-wide text-brand-800 uppercase">🎮 You're the match controller</h2>
+        <a href="/display" target="_blank" rel="noreferrer" className="text-sm font-semibold whitespace-nowrap text-brand-800 hover:underline">
+          📺 TV board
+        </a>
+      </div>
       {m?.id && m.status === 'READY' && (
         <div className="mt-3 space-y-2">
           <p className="text-sm text-gray-800">

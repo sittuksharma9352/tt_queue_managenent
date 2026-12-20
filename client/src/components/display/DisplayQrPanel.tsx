@@ -1,8 +1,9 @@
 import { useDisplayQr } from '../../hooks/useDisplayQr';
 import { useNow } from '../../hooks/useNow';
 
-export function DisplayQrPanel({ displayKey }: { displayKey: string | null }) {
-  const state = useDisplayQr(displayKey);
+/** With no display key, a logged-in admin or match controller still gets the QR through their own login. */
+export function DisplayQrPanel({ displayKey, viaLogin = false }: { displayKey: string | null; viaLogin?: boolean }) {
+  const state = useDisplayQr(displayKey, !displayKey && viaLogin ? '/control/qr' : '/public/qr');
   const now = useNow(250);
 
   if (state.status !== 'ready') {
