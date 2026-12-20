@@ -84,12 +84,12 @@ export function ScanPage() {
     <div className="mx-auto max-w-md space-y-4">
       <div>
         <h1 className="text-2xl font-extrabold text-gray-900">Join the queue</h1>
-        <p className="text-sm text-gray-500">Scan the QR code shown at the table.</p>
+        <p className="text-sm text-gray-500">Point your camera at the QR code at the table.</p>
       </div>
 
       {alreadyIn && (
         <Alert tone="info" action={<Link to="/" className="font-semibold whitespace-nowrap underline">View status</Link>}>
-          You're already {me.status === 'WAITING' ? `in the queue (position ${me.position ?? '–'})` : 'playing'}.
+          You're already {me.status === 'WAITING' ? `in the queue – your turn: ${me.position ?? '–'}` : 'playing'}.
         </Alert>
       )}
 
@@ -105,12 +105,7 @@ export function ScanPage() {
         <QrScanner onDecode={onDecode} paused={joining} />
       </Card>
 
-      <Card title="Other ways to join">
-        <ul className="list-disc space-y-1 pl-5 text-sm text-gray-600">
-          <li>Open your phone's camera app and point it at the code – tap the link that appears.</li>
-          <li>You need to be at the table: the code changes regularly, so photos of it stop working.</li>
-        </ul>
-      </Card>
+      <p className="text-center text-xs text-gray-500">Camera not working? Open your phone's camera app, point it at the code and tap the link.</p>
     </div>
   );
 }

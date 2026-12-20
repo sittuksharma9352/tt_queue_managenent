@@ -5,6 +5,7 @@ import { Card } from '../ui/Card';
 import { PlayerChip } from '../ui/PlayerChip';
 import { MatchPanel } from './MatchPanel';
 import { WaitCountdown } from './WaitCountdown';
+import { AlertMeButton } from './AlertMeButton';
 
 interface Props {
   me: MyStatus;
@@ -92,6 +93,7 @@ export function StatusHero({ me, user, onChanged }: Props) {
               </p>
             )}
           </div>
+          <AlertMeButton />
         </div>
       </div>
     </Card>

@@ -159,6 +159,9 @@ export async function leaveQueue(
 
     ctx.log({ action, userId, sessionId, performedBy, previousState: { status: entry.status }, newState: { status: exitStatus, quitType } });
     ctx.emit('player:left', { name, quitType, exitStatus });
+    if (exitStatus === 'REMOVED') {
+      ctx.notify([userId], `You were removed from the queue${opts.reason?.startsWith('Removed by ') ? ` by ${opts.reason.slice(11)}` : ''}. Scan the QR code again to rejoin.`, { kind: 'REMOVED' });
+    }
     await tryPlan(ctx, sessionId);
     return { quitType };
   });

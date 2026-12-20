@@ -9,11 +9,13 @@ import { Button } from '../components/ui/Button';
 import { PageLoader } from '../components/ui/Spinner';
 import { useAuth } from '../context/AuthContext';
 import { useMyStatus, useTableState } from '../hooks/useQueue';
+import { useTurnAlert } from '../hooks/useTurnAlert';
 
 export function DashboardPage() {
   const { user } = useAuth();
   const my = useMyStatus();
   const table = useTableState();
+  useTurnAlert(my.data ?? null);
   const refreshAll = () => {
     void my.refresh();
     void table.refresh();
@@ -31,12 +33,7 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-end justify-between gap-2">
-        <div>
-          <p className="text-sm text-gray-500">Hi {user?.name.split(' ')[0]} 👋</p>
-          <h1 className="text-2xl font-extrabold text-gray-900">Home</h1>
-        </div>
-      </div>
+      <p className="text-lg font-bold text-gray-900">Hi {user?.name.split(' ')[0]} 👋</p>
 
       {(my.error || table.error) && <Alert tone="warning">Live data could not be refreshed. Showing the last known state.</Alert>}
 

@@ -1,3 +1,4 @@
+import { alertPlayer } from '../lib/alert';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Socket } from 'socket.io-client';
 import { refreshSession } from '../lib/api';
@@ -20,6 +21,7 @@ const RealtimeContext = createContext<RealtimeApi | null>(null);
 const NOTIFICATION_TONE: Record<string, ToastTone> = {
   MATCH_READY: 'success',
   NO_SHOW: 'error',
+  REMOVED: 'error',
   ADMIN_ACTION_REQUIRED: 'warning',
 };
 
@@ -72,7 +74,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     });
     socket.on('player:notification', (n: { message: string; kind?: string }) => {
       toast.show(n.message, NOTIFICATION_TONE[n.kind ?? ''] ?? 'info', n.kind === 'MATCH_READY' ? 10_000 : 6000);
-      if (n.kind === 'MATCH_READY' && 'vibrate' in navigator) navigator.vibrate?.([200, 100, 200]);
+      if (n.kind === 'MATCH_READY') alertPlayer("It's your turn – go to the table!");
     });
 
     socket.connect();

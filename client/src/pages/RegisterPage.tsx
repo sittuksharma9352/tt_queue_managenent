@@ -10,12 +10,11 @@ import { errorMessage, fieldErrors } from '../lib/api';
 
 type Field = 'name' | 'email' | 'password';
 
-function validate(v: Record<Field, string>, confirm: string): Partial<Record<Field | 'confirm', string>> {
-  const e: Partial<Record<Field | 'confirm', string>> = {};
+function validate(v: Record<Field, string>): Partial<Record<Field, string>> {
+  const e: Partial<Record<Field, string>> = {};
   if (v.name.trim().length < 2) e.name = 'Enter your full name';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email.trim())) e.email = 'Enter a valid email';
   if (v.password.length < 8 || !/[A-Za-z]/.test(v.password) || !/\d/.test(v.password)) e.password = 'At least 8 characters with a letter and a number';
-  if (confirm !== v.password) e.confirm = 'Passwords do not match';
   return e;
 }
 
@@ -25,8 +24,8 @@ export function RegisterPage() {
   const [params] = useSearchParams();
   const next = safeNext(params.get('next'));
   const [values, setValues] = useState<Record<Field, string>>({ name: '', email: '', password: '' });
-  const [confirm, setConfirm] = useState('');
-  const [errors, setErrors] = useState<Partial<Record<Field | 'confirm', string>>>({});
+  const [showPw, setShowPw] = useState(false);
+  const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -34,7 +33,7 @@ export function RegisterPage() {
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    const local = validate(values, confirm);
+    const local = validate(values);
     setErrors(local);
     setFormError(null);
     if (Object.keys(local).length > 0) return;
@@ -52,13 +51,16 @@ export function RegisterPage() {
   };
 
   return (
-    <AuthLayout title="Create your account" subtitle="Just your name, work email and a password.">
+    <AuthLayout title="Create your account" subtitle="Takes 20 seconds.">
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         {formError && <Alert tone="error">{formError}</Alert>}
         <TextField label="Full name" autoComplete="name" value={values.name} onChange={set('name')} error={errors.name} autoFocus />
         <TextField label="Work email" type="email" autoComplete="email" value={values.email} onChange={set('email')} error={errors.email} />
-        <TextField label="Password" type="password" autoComplete="new-password" value={values.password} onChange={set('password')} error={errors.password} hint="8+ characters, with a letter and a number" />
-        <TextField label="Confirm password" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} error={errors.confirm} />
+        <TextField label="Password" type={showPw ? 'text' : 'password'} autoComplete="new-password" value={values.password} onChange={set('password')} error={errors.password} hint="8+ characters, with a letter and a number" />
+        <label className="flex items-center gap-2 text-sm text-gray-600">
+          <input type="checkbox" checked={showPw} onChange={(e) => setShowPw(e.target.checked)} className="size-4" />
+          Show password
+        </label>
         <Button type="submit" block size="lg" loading={busy}>
           Create account
         </Button>
