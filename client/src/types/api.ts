@@ -11,7 +11,8 @@ export interface User {
   name: string;
   /** Only older accounts have one; it is no longer asked at registration. */
   employeeId: string | null;
-  email: string;
+  email: string | null;
+  phone: string | null;
   role: Role;
   accountStatus: 'ACTIVE' | 'SUSPENDED';
   totalWins: number;

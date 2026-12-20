@@ -40,12 +40,12 @@ export function AdminControlPage() {
           <LiveMatchCard state={s} youId={user!.id}>
             <MatchControls state={s} onChanged={refresh} />
           </LiveMatchCard>
+          <QueueManager state={s} onChanged={refresh} />
           <RecentResults results={s.recentResults} />
         </div>
         <div className="space-y-5">
           <JoinQrCard />
           <ControllerCard state={s} onChanged={refresh} />
-          <QueueManager state={s} onChanged={refresh} />
           <Card title="Session">
             <p className="text-sm text-gray-600">
               {s.session ? `Open since ${new Date(s.session.openedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (${timeAgo(s.session.openedAt)})` : 'No open session. One starts when the first player joins.'}

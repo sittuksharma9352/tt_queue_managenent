@@ -14,14 +14,17 @@ const userSchema = new Schema(
       maxlength: 30,
       match: /^[A-Z0-9_-]+$/,
     },
+    // Email and phone are both optional, but every account has at least one of them (checked at registration).
     email: {
       type: String,
-      required: true,
+      required: false,
       trim: true,
       lowercase: true,
       maxlength: 254,
       match: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
     },
+    // Digits only, e.g. 9876543210 (Indian numbers lose their +91 / 0 prefix).
+    phone: { type: String, required: false, trim: true, match: /^\d{10,15}$/ },
     // Never returned by default queries; bcrypt hash only.
     password: { type: String, required: true, select: false },
     role: { type: String, enum: ROLES, default: 'PLAYER', required: true },
@@ -51,7 +54,8 @@ userSchema.index(
   { employeeId: 1 },
   { unique: true, name: 'employeeId_unique_if_set', partialFilterExpression: { employeeId: { $type: 'string' } } },
 );
-userSchema.index({ email: 1 }, { unique: true });
+userSchema.index({ email: 1 }, { unique: true, name: 'email_unique_if_set', partialFilterExpression: { email: { $type: 'string' } } });
+userSchema.index({ phone: 1 }, { unique: true, name: 'phone_unique_if_set', partialFilterExpression: { phone: { $type: 'string' } } });
 userSchema.index({ role: 1, accountStatus: 1 });
 
 export type User = InferSchemaType<typeof userSchema>;

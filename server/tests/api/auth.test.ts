@@ -102,6 +102,47 @@ describe('POST /api/auth/register', () => {
   });
 });
 
+describe('phone number sign-up', () => {
+  it('registers with only a phone, with only an email, and never with neither', async () => {
+    const a = await request(app).post('/api/auth/register').send({ name: 'Phone One', phone: '+91 98765-43210', password: 'secret123' }).expect(201);
+    expect(a.body.user).toMatchObject({ email: null, phone: '9876543210' });
+    await request(app).post('/api/auth/register').send({ name: 'Phone Two', phone: '09876543211', email: '', password: 'secret123' }).expect(201);
+    await request(app).post('/api/auth/register').send({ name: 'Mail Only', email: 'mail@company.com', phone: '', password: 'secret123' }).expect(201);
+    const none = await request(app).post('/api/auth/register').send({ name: 'Nobody', password: 'secret123' }).expect(400);
+    expect(JSON.stringify(none.body)).toMatch(/email or a phone/);
+    await request(app).post('/api/auth/register').send({ name: 'Bad', phone: '12345', password: 'secret123' }).expect(400);
+  });
+
+  it('rejects a duplicate phone written differently', async () => {
+    await request(app).post('/api/auth/register').send({ name: 'Phone One', phone: '9876543210', password: 'secret123' }).expect(201);
+    await request(app).post('/api/auth/register').send({ name: 'Copy', phone: '+919876543210', password: 'secret123' }).expect(409);
+  });
+
+  it('logs in with the phone in any format, or with the email', async () => {
+    await request(app).post('/api/auth/register').send({ name: 'Both', phone: '9876543210', email: 'both@company.com', password: 'secret123' }).expect(201);
+    for (const identifier of ['9876543210', '+91 98765 43210', '09876543210', 'both@company.com']) {
+      const res = await request(app).post('/api/auth/login').send({ identifier, password: 'secret123' }).expect(200);
+      expect(res.body.user.name).toBe('Both');
+    }
+    await request(app).post('/api/auth/login').send({ identifier: '9876543210', password: 'wrong1234' }).expect(401);
+  });
+
+  it('still requires a company email when the admin restricts domains', async () => {
+    await SettingsModel.updateOne({}, { $set: { 'queueConfiguration.allowedEmailDomains': ['company.com'] } }, { upsert: true });
+    await request(app).post('/api/auth/register').send({ name: 'Phone One', phone: '9876543210', password: 'secret123' }).expect(400);
+  });
+
+  it('replaces the old all-documents email index', async () => {
+    await UserModel.collection.dropIndex('email_unique_if_set');
+    await UserModel.collection.createIndex({ email: 1 }, { unique: true });
+    await migrateEmployeeIdIndex();
+    await UserModel.createIndexes();
+    const names = (await UserModel.collection.indexes()).map((i) => i.name);
+    expect(names).not.toContain('email_1');
+    expect(names).toContain('email_unique_if_set');
+  });
+});
+
 describe('POST /api/auth/login', () => {
   it('logs in with email; older accounts can still use their employee ID', async () => {
     await request(app).post('/api/auth/register').send(validPlayer(1));

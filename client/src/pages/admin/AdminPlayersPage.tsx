@@ -95,7 +95,7 @@ export function AdminPlayersPage() {
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Name or email"
+              placeholder="Name, phone or email"
               className="h-11 w-full rounded-xl border border-gray-300 px-3 text-base outline-none focus:border-brand-700 focus:ring-2 focus:ring-accent-200 sm:text-sm"
             />
           </div>
@@ -142,7 +142,7 @@ export function AdminPlayersPage() {
                         {self && <span className="ml-1 text-xs text-brand-700">(you)</span>}
                         <div className="text-xs text-gray-500">
                           {p.employeeId ? `${p.employeeId} · ` : ''}
-                          {p.email}
+                          {p.email ?? p.phone}
                         </div>
                       </td>
                       <td className="px-4 py-3">

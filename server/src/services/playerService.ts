@@ -111,7 +111,7 @@ export async function listPlayers(opts: Page & { search?: string; status?: strin
   const filter: Record<string, unknown> = {};
   if (opts.search) {
     const rx = new RegExp(opts.search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    filter.$or = [{ name: rx }, { email: rx }, { employeeId: rx }];
+    filter.$or = [{ name: rx }, { email: rx }, { phone: rx }, { employeeId: rx }];
   }
   if (opts.status) filter.accountStatus = opts.status;
   if (opts.role) filter.role = opts.role;

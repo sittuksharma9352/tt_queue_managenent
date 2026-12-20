@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs';
 import type { AppConfig } from '../config/appConfig.js';
 import { UserModel } from '../models/User.js';
 import { HttpError } from '../utils/httpError.js';
-import type { LoginInput, RegisterInput } from '../validators/authSchemas.js';
+import { normalizePhone, type LoginInput, type RegisterInput } from '../validators/authSchemas.js';
 import { logActivity } from './activityLogService.js';
 import { getSettings, isEmailDomainAllowed } from './settingsService.js';
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from './tokenService.js';
@@ -11,7 +11,8 @@ export interface PublicUser {
   id: string;
   name: string;
   employeeId: string | null;
-  email: string;
+  email: string | null;
+  phone: string | null;
   role: 'PLAYER' | 'ADMIN';
   accountStatus: 'ACTIVE' | 'SUSPENDED';
   totalWins: number;
@@ -34,7 +35,8 @@ type UserLike = {
   _id: unknown;
   name: string;
   employeeId?: string | null;
-  email: string;
+  email?: string | null;
+  phone?: string | null;
   role: 'PLAYER' | 'ADMIN';
   accountStatus: 'ACTIVE' | 'SUSPENDED';
   totalWins?: number | null;
@@ -49,7 +51,8 @@ export function toPublicUser(u: UserLike): PublicUser {
     id: String(u._id),
     name: u.name,
     employeeId: u.employeeId ?? null,
-    email: u.email,
+    email: u.email ?? null,
+    phone: u.phone ?? null,
     role: u.role,
     accountStatus: u.accountStatus,
     totalWins: u.totalWins ?? 0,
@@ -75,18 +78,25 @@ function issueTokens(user: UserLike & { tokenVersion?: number | null }, config: 
 /** Public registration always creates a PLAYER. Admins are created by the seed script. */
 export async function registerUser(input: RegisterInput, config: AppConfig): Promise<AuthResult> {
   const settings = await getSettings();
-  if (!isEmailDomainAllowed(input.email, settings.queueConfiguration?.allowedEmailDomains ?? [])) {
+  const domains = settings.queueConfiguration?.allowedEmailDomains ?? [];
+  // When an admin limits sign-up to company domains, a company email is still required.
+  if (domains.length > 0 && (!input.email || !isEmailDomainAllowed(input.email, domains))) {
     throw HttpError.badRequest('Please register with your company email address');
   }
 
-  const clash = await UserModel.exists({ email: input.email });
-  if (clash) throw HttpError.conflict('Email is already registered', 'DUPLICATE');
+  if (input.email && (await UserModel.exists({ email: input.email }))) {
+    throw HttpError.conflict('Email is already registered', 'DUPLICATE');
+  }
+  if (input.phone && (await UserModel.exists({ phone: input.phone }))) {
+    throw HttpError.conflict('Phone number is already registered', 'DUPLICATE');
+  }
 
   const password = await hashPassword(input.password, config.bcryptRounds);
   // The unique indexes still protect against two simultaneous registrations (→ 409 via error handler).
   const user = await UserModel.create({
     name: input.name,
-    email: input.email,
+    ...(input.email ? { email: input.email } : {}),
+    ...(input.phone ? { phone: input.phone } : {}),
     password,
     role: 'PLAYER',
   });
@@ -97,13 +107,16 @@ export async function registerUser(input: RegisterInput, config: AppConfig): Pro
 
 export async function loginUser(input: LoginInput, config: AppConfig): Promise<AuthResult> {
   const identifier = input.identifier.trim();
+  const phone = normalizePhone(identifier);
   const query = identifier.includes('@')
     ? { email: identifier.toLowerCase() }
-    : { employeeId: identifier.toUpperCase() };
+    : /^[\d\s()+-]+$/.test(identifier) && phone.length >= 10
+      ? { phone }
+      : { employeeId: identifier.toUpperCase() };
 
   const user = await UserModel.findOne(query).select('+password +tokenVersion');
   const ok = await bcrypt.compare(input.password, user?.password ?? DUMMY_HASH);
-  if (!user || !ok) throw new HttpError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
+  if (!user || !ok) throw new HttpError(401, 'INVALID_CREDENTIALS', 'Wrong email/phone or password');
   if (user.accountStatus !== 'ACTIVE') throw HttpError.forbidden('Your account is suspended. Contact an admin.');
 
   return { user: toPublicUser(user), ...issueTokens(user, config) };

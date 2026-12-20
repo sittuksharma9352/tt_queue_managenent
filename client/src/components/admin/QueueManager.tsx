@@ -45,7 +45,7 @@ function AddPlayer({ onChanged }: { onChanged: () => void }) {
         type="search"
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="Search by name or email"
+        placeholder="Search by name, phone or email"
         className="h-11 w-full rounded-xl border border-gray-300 px-3 text-base outline-none focus:border-brand-700 focus:ring-2 focus:ring-accent-200 sm:text-sm"
       />
       {results.length > 0 && (
@@ -54,7 +54,7 @@ function AddPlayer({ onChanged }: { onChanged: () => void }) {
             <li key={p.id} className="flex items-center justify-between gap-2 px-3 py-2">
               <span className="min-w-0">
                 <span className="block truncate text-sm font-semibold">{p.name}</span>
-                <span className="block truncate text-xs text-gray-500">{p.email}</span>
+                <span className="block truncate text-xs text-gray-500">{p.email ?? p.phone}</span>
               </span>
               {p.queue ? (
                 <Badge tone="gray">{p.queue.status.toLowerCase().replace('_', ' ')}</Badge>

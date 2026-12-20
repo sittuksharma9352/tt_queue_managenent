@@ -92,7 +92,7 @@ function ProfileView({ id }: { id?: string }) {
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-2xl font-extrabold">{player.name}</h1>
             <p className="text-sm text-white/75">
-              {isMe && user ? user.email : 'Player'} · member since {new Date(player.memberSince).toLocaleDateString([], { month: 'short', year: 'numeric' })}
+              {isMe && user ? (user.email ?? user.phone) : 'Player'} · member since {new Date(player.memberSince).toLocaleDateString([], { month: 'short', year: 'numeric' })}
             </p>
           </div>
         </div>

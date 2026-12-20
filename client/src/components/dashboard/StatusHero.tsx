@@ -6,6 +6,7 @@ import { PlayerChip } from '../ui/PlayerChip';
 import { MatchPanel } from './MatchPanel';
 import { WaitCountdown } from './WaitCountdown';
 import { AlertMeButton } from './AlertMeButton';
+import { AdminJoinButton } from './AdminJoinButton';
 
 interface Props {
   me: MyStatus;
@@ -30,6 +31,7 @@ export function StatusHero({ me, user, onChanged }: Props) {
             📷 Scan QR code
           </Link>
         </div>
+        <AdminJoinButton onJoined={onChanged} className="mt-3" />
       </Card>
     );
   }

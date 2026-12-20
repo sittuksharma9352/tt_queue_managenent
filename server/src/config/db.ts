@@ -31,10 +31,12 @@ export async function connectDatabase(uri: string, dbName: string): Promise<type
  */
 export async function migrateEmployeeIdIndex(): Promise<void> {
   const indexes = await models.UserModel.collection.indexes();
-  const legacy = indexes.find((i) => i.name === 'employeeId_1' && !i.partialFilterExpression);
-  if (legacy) {
-    await models.UserModel.collection.dropIndex('employeeId_1');
-    console.log('[db] replaced the employeeId index (employee ID is now optional)');
+  // Same story for email, which became optional when phone sign-up was added.
+  for (const name of ['employeeId_1', 'email_1']) {
+    if (indexes.some((i) => i.name === name && !i.partialFilterExpression)) {
+      await models.UserModel.collection.dropIndex(name);
+      console.log(`[db] replaced the ${name} index (field is now optional)`);
+    }
   }
 }
 

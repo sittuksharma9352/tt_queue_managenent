@@ -36,7 +36,7 @@ export function LoginPage() {
     <AuthLayout title="Welcome back" subtitle={next.startsWith('/scan') ? 'Log in to join the queue.' : 'Log in to see your queue and matches.'}>
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         {error && <Alert tone="error">{error}</Alert>}
-        <TextField label="Work email" type="email" autoComplete="username" value={identifier} onChange={(e) => setIdentifier(e.target.value)} required autoFocus />
+        <TextField label="Phone or email" type="text" inputMode="email" autoCapitalize="none" autoComplete="username" value={identifier} onChange={(e) => setIdentifier(e.target.value)} required autoFocus />
         <TextField label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         <Button type="submit" block size="lg" loading={busy} disabled={!identifier || !password}>
           Log in

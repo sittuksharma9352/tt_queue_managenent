@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { QrScanner } from '../components/scan/QrScanner';
+import { AdminJoinButton } from '../components/dashboard/AdminJoinButton';
 import { Alert } from '../components/ui/Alert';
 import { Card } from '../components/ui/Card';
 import { PageLoader } from '../components/ui/Spinner';
@@ -100,6 +101,8 @@ export function ScanPage() {
           {error.code && ERROR_HINT[error.code] && <p className="mt-1">{ERROR_HINT[error.code]}</p>}
         </Alert>
       )}
+
+      {!alreadyIn && <AdminJoinButton onJoined={() => navigate('/', { replace: true })} />}
 
       <Card>
         <QrScanner onDecode={onDecode} paused={joining} />
