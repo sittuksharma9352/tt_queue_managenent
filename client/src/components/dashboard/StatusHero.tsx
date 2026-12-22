@@ -2,7 +2,6 @@ import { Link } from 'react-router';
 import { ordinal, teamNames } from '../../lib/format';
 import type { MyStatus } from '../../types/api';
 import { Card } from '../ui/Card';
-import { PlayerChip } from '../ui/PlayerChip';
 import { MatchPanel } from './MatchPanel';
 import { WaitCountdown } from './WaitCountdown';
 import { AlertMeButton } from './AlertMeButton';
@@ -67,13 +66,28 @@ export function StatusHero({ me, user, onChanged }: Props) {
         : null;
   return (
     <Card className="overflow-hidden p-0 sm:p-0">
-      <div className="grid sm:grid-cols-[auto_1fr]">
-        <div className="flex flex-col items-center justify-center bg-brand-900 px-8 py-6 text-white">
-          <span className="text-xs font-semibold tracking-wider text-accent-200 uppercase">Your turn</span>
-          <span className="text-6xl leading-none font-black tabular-nums" aria-label={`Position ${me.position ?? '-'}`}>
-            {me.position ?? '–'}
-          </span>
-          <span className="mt-1 text-xs text-white/70">{me.position ? `${ordinal(me.position)} in line` : ''}</span>
+      <div>
+        {/* Turn number and partner side by side: the two things a waiting player checks most. */}
+        <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-stretch gap-3 bg-brand-900 p-3 text-white">
+          <div className="flex min-w-0 flex-col items-center justify-center">
+            <span className="text-xs font-semibold tracking-wider text-accent-200 uppercase">Your turn</span>
+            <span className="text-6xl leading-none font-black tabular-nums" aria-label={`Position ${me.position ?? '-'}`}>
+              {me.position ?? '–'}
+            </span>
+            <span className="mt-1 text-xs text-white/70">{me.position ? `${ordinal(me.position)} in line` : ''}</span>
+          </div>
+          {me.partner ? (
+            <div className="flex min-w-0 flex-col items-center justify-center rounded-2xl bg-accent-300 px-2 py-3 text-center text-brand-950 ring-4 ring-accent-200/40">
+              <span className="text-xs font-bold tracking-wider uppercase">🤝 Partner</span>
+              <span className="mt-1 w-full text-xl leading-tight font-black [overflow-wrap:anywhere]">{me.partner.name}</span>
+            </div>
+          ) : (
+            <div className="flex min-w-0 flex-col items-center justify-center rounded-2xl bg-amber-300 px-2 py-3 text-center text-amber-950">
+              <span className="text-xs font-bold tracking-wider uppercase">Your partner</span>
+              <span className="mt-1 text-base leading-tight font-black">Waiting for one…</span>
+              <span className="mt-1 text-xs">The next player who joins</span>
+            </div>
+          )}
         </div>
         <div className="space-y-4 p-5">
           <div>
@@ -85,16 +99,6 @@ export function StatusHero({ me, user, onChanged }: Props) {
             )}
           </div>
           <WaitCountdown startAt={me.estimatedStartAt} averageMatchSeconds={me.averageMatchSeconds} />
-          <div>
-            <p className="mb-2 text-xs font-semibold tracking-wide text-gray-500 uppercase">Your partner</p>
-            {me.partner ? (
-              <PlayerChip player={me.partner} size="lg" />
-            ) : (
-              <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">
-                Waiting for a partner – the next player who joins will be paired with you.
-              </p>
-            )}
-          </div>
           <AlertMeButton />
         </div>
       </div>
