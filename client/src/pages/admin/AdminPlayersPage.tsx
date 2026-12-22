@@ -83,79 +83,16 @@ export function AdminPlayersPage() {
   };
   const text = pending ? PENDING_TEXT[pending.kind](pending.player.name) : null;
 
-  return (
-    <div className="space-y-4">
-      <QueueNowCard state={table.data ?? null} />
-      <Card>
-        <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
-          <div>
-            <label htmlFor="player-search" className="mb-1 block text-sm font-medium text-gray-700">
-              Search
-            </label>
-            <input
-              id="player-search"
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Name, phone or email"
-              className="h-11 w-full rounded-xl border border-gray-300 px-3 text-base outline-none focus:border-brand-700 focus:ring-2 focus:ring-accent-200 sm:text-sm"
-            />
-          </div>
-          <Select label="Status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
-            <option value="">All</option>
-            <option value="ACTIVE">Active</option>
-            <option value="SUSPENDED">Suspended</option>
-          </Select>
-          <Select label="Role" value={role} onChange={(e) => { setRole(e.target.value); setPage(1); }}>
-            <option value="">All</option>
-            <option value="PLAYER">Players</option>
-            <option value="ADMIN">Admins</option>
-          </Select>
-        </div>
-      </Card>
-
-      {list.error && <Alert tone="error">{list.error}</Alert>}
-      {!list.data ? (
-        <PageLoader label="Loading players…" />
-      ) : list.data.items.length === 0 ? (
-        <EmptyState icon="🔍" title="No players found" />
-      ) : (
-        <Card className="overflow-hidden p-0 sm:p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[880px] text-sm">
-              <thead className="bg-gray-50 text-left text-xs whitespace-nowrap text-gray-500 uppercase">
-                <tr>
-                  <th className="px-4 py-2 font-semibold">Player</th>
-                  <th className="px-4 py-2 font-semibold">Role</th>
-                  <th className="px-4 py-2 font-semibold">Right now</th>
-                  <th className="px-4 py-2 text-right font-semibold">W / P</th>
-                  <th className="px-4 py-2 text-right font-semibold">Actions</th>
-                </tr>
-              </thead>
-              <tbody className={list.loading ? 'opacity-60' : ''}>
-                {rows.map((p) => {
-                  const self = p.id === user?.id;
-                  return (
-                    <tr key={p.id} className="border-t border-gray-100 align-top">
-                      <td className="px-4 py-3">
-                        <Link to={`/players/${p.id}`} className="font-semibold text-gray-900 hover:underline">
-                          {p.name}
-                        </Link>
-                        {self && <span className="ml-1 text-xs text-brand-700">(you)</span>}
-                        <div className="text-xs text-gray-500">
-                          {p.employeeId ? `${p.employeeId} · ` : ''}
-                          {p.email ?? p.phone}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
+  const roleBadges = (p: AdminPlayer) => (
                         <div className="flex flex-wrap gap-1">
                           {p.role === 'ADMIN' && <Badge tone="dark">admin</Badge>}
                           {controllerId === p.id && <Badge tone="green">🎮 controller</Badge>}
                           {p.accountStatus !== 'ACTIVE' && <Badge tone="red">suspended</Badge>}
                           {p.role !== 'ADMIN' && controllerId !== p.id && p.accountStatus === 'ACTIVE' && <span className="text-xs text-gray-400">player</span>}
                         </div>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
+  );
+  const rightNow = (p: AdminPlayer) => (
+    <>
                         {where.get(p.id) ? (
                           <Badge tone={where.get(p.id)!.tone}>{where.get(p.id)!.label}</Badge>
                         ) : p.queue ? (
@@ -163,12 +100,10 @@ export function AdminPlayersPage() {
                         ) : (
                           <span className="text-xs text-gray-400">Not in queue</span>
                         )}
-                      </td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
-                        {p.totalWins} / {p.totalMatches}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex justify-end gap-1 whitespace-nowrap">
+    </>
+  );
+  const actions = (p: AdminPlayer, self: boolean) => (
+    <>
                           {!p.queue && p.accountStatus === 'ACTIVE' && (
                             <Button size="sm" variant="secondary" loading={busy === `add-${p.id}`} onClick={() => void run(`add-${p.id}`, () => adminApi.addToQueue(p.id), `${p.name} added to the queue`)}>
                               Add to queue
@@ -212,6 +147,113 @@ export function AdminPlayersPage() {
                               </Button>
                             </>
                           )}
+    </>
+  );
+
+
+  return (
+    <div className="space-y-4">
+      <QueueNowCard state={table.data ?? null} />
+      <Card>
+        <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
+          <div>
+            <label htmlFor="player-search" className="mb-1 block text-sm font-medium text-gray-700">
+              Search
+            </label>
+            <input
+              id="player-search"
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Name, phone or email"
+              className="h-11 w-full rounded-xl border border-gray-300 px-3 text-base outline-none focus:border-brand-700 focus:ring-2 focus:ring-accent-200 sm:text-sm"
+            />
+          </div>
+          <Select label="Status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
+            <option value="">All</option>
+            <option value="ACTIVE">Active</option>
+            <option value="SUSPENDED">Suspended</option>
+          </Select>
+          <Select label="Role" value={role} onChange={(e) => { setRole(e.target.value); setPage(1); }}>
+            <option value="">All</option>
+            <option value="PLAYER">Players</option>
+            <option value="ADMIN">Admins</option>
+          </Select>
+        </div>
+      </Card>
+
+      {list.error && <Alert tone="error">{list.error}</Alert>}
+      {!list.data ? (
+        <PageLoader label="Loading players…" />
+      ) : list.data.items.length === 0 ? (
+        <EmptyState icon="🔍" title="No players found" />
+      ) : (
+        <Card className="overflow-hidden p-0 sm:p-0">
+          {/* Phones: one card per player, everything visible without sideways scrolling. */}
+          <ul className={`divide-y divide-gray-100 md:hidden ${list.loading ? 'opacity-60' : ''}`}>
+            {rows.map((p) => {
+              const self = p.id === user?.id;
+              return (
+                <li key={p.id} className="space-y-2 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <Link to={`/players/${p.id}`} className="font-semibold text-gray-900 hover:underline">
+                        {p.name}
+                      </Link>
+                      {self && <span className="ml-1 text-xs text-brand-700">(you)</span>}
+                      <div className="truncate text-xs text-gray-500">{p.email ?? p.phone}</div>
+                    </div>
+                    <span className="shrink-0 text-sm text-gray-700 tabular-nums">
+                      🏆 {p.totalWins} / {p.totalMatches}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {rightNow(p)}
+                    {roleBadges(p)}
+                  </div>
+                  <div className="-mx-2 flex flex-wrap gap-1">{actions(p, self)}</div>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full min-w-[880px] text-sm">
+              <thead className="bg-gray-50 text-left text-xs whitespace-nowrap text-gray-500 uppercase">
+                <tr>
+                  <th className="px-4 py-2 font-semibold">Player</th>
+                  <th className="px-4 py-2 font-semibold">Role</th>
+                  <th className="px-4 py-2 font-semibold">Right now</th>
+                  <th className="px-4 py-2 text-right font-semibold">W / P</th>
+                  <th className="px-4 py-2 text-right font-semibold">Actions</th>
+                </tr>
+              </thead>
+              <tbody className={list.loading ? 'opacity-60' : ''}>
+                {rows.map((p) => {
+                  const self = p.id === user?.id;
+                  return (
+                    <tr key={p.id} className="border-t border-gray-100 align-top">
+                      <td className="px-4 py-3">
+                        <Link to={`/players/${p.id}`} className="font-semibold text-gray-900 hover:underline">
+                          {p.name}
+                        </Link>
+                        {self && <span className="ml-1 text-xs text-brand-700">(you)</span>}
+                        <div className="text-xs text-gray-500">
+                          {p.employeeId ? `${p.employeeId} · ` : ''}
+                          {p.email ?? p.phone}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        {roleBadges(p)}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        {rightNow(p)}
+                      </td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
+                        {p.totalWins} / {p.totalMatches}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex justify-end gap-1 whitespace-nowrap">
+                          {actions(p, self)}
                         </div>
                       </td>
                     </tr>
