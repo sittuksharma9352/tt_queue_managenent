@@ -15,7 +15,6 @@ export function ResetPasswordPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const [password, setPassword] = useState('');
-  const [show, setShow] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -52,11 +51,7 @@ export function ResetPasswordPage() {
     <AuthLayout title="Choose a new password" subtitle="You will be logged in right after.">
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         {error && <Alert tone="error">{error}</Alert>}
-        <TextField label="New password" type={show ? 'text' : 'password'} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} hint="8+ characters, with a letter and a number" autoFocus />
-        <label className="flex items-center gap-2 text-sm text-gray-600">
-          <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} className="size-4" />
-          Show password
-        </label>
+        <TextField label="New password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} hint="8+ characters, with a letter and a number" autoFocus />
         <Button type="submit" block size="lg" loading={busy} disabled={!password}>
           Save new password
         </Button>

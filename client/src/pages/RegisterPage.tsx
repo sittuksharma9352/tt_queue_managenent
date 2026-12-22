@@ -28,7 +28,6 @@ export function RegisterPage() {
   const [params] = useSearchParams();
   const next = safeNext(params.get('next'));
   const [values, setValues] = useState<Record<Field, string>>({ name: '', email: '', phone: '', password: '' });
-  const [showPw, setShowPw] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -61,11 +60,7 @@ export function RegisterPage() {
         <TextField label="Full name" autoComplete="name" value={values.name} onChange={set('name')} error={errors.name} autoFocus />
         <TextField label="Phone number" type="tel" inputMode="tel" autoComplete="tel" placeholder="98765 43210" value={values.phone} onChange={set('phone')} error={errors.phone} />
         <TextField label="Email" type="email" autoComplete="email" value={values.email} onChange={set('email')} error={errors.email} hint="Fill in at least one, phone or email. You can log in with either." />
-        <TextField label="Password" type={showPw ? 'text' : 'password'} autoComplete="new-password" value={values.password} onChange={set('password')} error={errors.password} hint="8+ characters, with a letter and a number" />
-        <label className="flex items-center gap-2 text-sm text-gray-600">
-          <input type="checkbox" checked={showPw} onChange={(e) => setShowPw(e.target.checked)} className="size-4" />
-          Show password
-        </label>
+        <TextField label="Password" type="password" autoComplete="new-password" value={values.password} onChange={set('password')} error={errors.password} hint="8+ characters, with a letter and a number" />
         <Button type="submit" block size="lg" loading={busy}>
           Create account
         </Button>
