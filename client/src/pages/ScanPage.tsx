@@ -105,7 +105,7 @@ export function ScanPage() {
       {!alreadyIn && <AdminJoinButton onJoined={() => navigate('/', { replace: true })} />}
 
       <Card>
-        <QrScanner onDecode={onDecode} paused={joining} />
+        <QrScanner onDecode={onDecode} paused={joining} autoStart={!!me && !alreadyIn} />
       </Card>
 
       <p className="text-center text-xs text-gray-500">Camera not working? Open your phone's camera app, point it at the code and tap the link.</p>

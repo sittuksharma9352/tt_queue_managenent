@@ -23,6 +23,8 @@ interface Props {
   /** Called with each decoded text; return true to stop scanning. */
   onDecode: (text: string) => boolean;
   paused?: boolean;
+  /** Open the camera as soon as the scanner shows (the browser asks for permission the first time). */
+  autoStart?: boolean;
 }
 
 function cameraError(err: unknown): string {
@@ -38,14 +40,16 @@ function cameraError(err: unknown): string {
 /**
  * Camera QR scanner. Uses the native BarcodeDetector when available and falls back to jsQR
  * (loaded on demand) everywhere else, e.g. iOS Safari. Frames are sampled ~6 times a second.
- * The camera starts only on a tap, so the permission prompt never appears unexpectedly.
+ * The camera starts right away when autoStart is set (the Scan page), otherwise on a tap.
  */
-export function QrScanner({ onDecode, paused }: Props) {
+export function QrScanner({ onDecode, paused, autoStart = false }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const loopRef = useRef<number | null>(null);
   const busyRef = useRef(false);
+  // Bumped on every stop, so a camera that finishes opening after the page was left is closed at once.
+  const genRef = useRef(0);
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
   const onDecodeRef = useRef(onDecode);
@@ -54,6 +58,7 @@ export function QrScanner({ onDecode, paused }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   const stop = useCallback(() => {
+    genRef.current += 1;
     if (loopRef.current) window.clearTimeout(loopRef.current);
     loopRef.current = null;
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -72,8 +77,13 @@ export function QrScanner({ onDecode, paused }: Props) {
       return;
     }
     setPhase('starting');
+    const gen = genRef.current;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      if (gen !== genRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       streamRef.current = stream;
       const video = videoRef.current!;
       video.srcObject = stream;
@@ -128,6 +138,10 @@ export function QrScanner({ onDecode, paused }: Props) {
       setError(cameraError(err));
     }
   }, [stop]);
+
+  useEffect(() => {
+    if (autoStart) void start();
+  }, [autoStart, start]);
 
   return (
     <div className="space-y-3">
