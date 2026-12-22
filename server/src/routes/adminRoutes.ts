@@ -46,6 +46,7 @@ export function createAdminRouter(deps: EngineDeps, authenticate: RequestHandler
   router.post('/display-key/rotate', ctrl.rotateDisplayKey);
 
   router.get('/players', ctrl.listPlayers);
+  router.post('/players/:id/reset-link', ctrl.passwordResetLink);
   router.patch('/players/:id', validateBody(updatePlayerSchema), ctrl.updatePlayer);
   router.get('/activity-logs', ctrl.activityLogs);
   router.get('/analytics', ctrl.analytics);

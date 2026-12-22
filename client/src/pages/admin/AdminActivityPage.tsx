@@ -15,12 +15,13 @@ const ACTIONS = [
   'MATCH_CREATED', 'MATCH_CHECK_IN', 'MATCH_STARTED', 'MATCH_PAUSED', 'MATCH_RESUMED', 'MATCH_RESULT_REPORTED', 'MATCH_RESULT_REJECTED',
   'MATCH_COMPLETED', 'MATCH_CANCELLED', 'WINNER_DECLARED', 'CHAMPION_RETIRED', 'CHAMPION_LEFT', 'PLAYER_REPLACED',
   'SESSION_OPENED', 'SESSION_CLOSED', 'CONTROLLER_ASSIGNED', 'CONTROLLER_REMOVED', 'SETTINGS_UPDATED', 'USER_UPDATED',
+  'PASSWORD_RESET_LINK', 'PASSWORD_RESET',
 ];
 
 function tone(action: string): 'green' | 'red' | 'amber' | 'dark' | 'gray' {
   if (/CANCELLED|REMOVED|NO_SHOW|REJECTED|PAUSED|LEFT$/.test(action)) return 'red';
   if (/COMPLETED|WINNER|RETIRED/.test(action)) return 'green';
-  if (/SETTINGS|USER_UPDATED|SESSION/.test(action)) return 'dark';
+  if (/SETTINGS|USER_UPDATED|SESSION|PASSWORD/.test(action)) return 'dark';
   if (/PARTNER|REPLACED/.test(action)) return 'amber';
   return 'gray';
 }
@@ -30,7 +31,7 @@ const VIEWS = [
   { value: 'USER_REGISTERED,SESSION_OPENED,SESSION_CLOSED', label: 'Registrations & sessions' },
   { value: 'USER_REGISTERED', label: 'Registrations only' },
   { value: 'SESSION_OPENED,SESSION_CLOSED', label: 'Sessions opened / closed' },
-  { value: 'SETTINGS_UPDATED,USER_UPDATED,PLAYER_REMOVED,CONTROLLER_ASSIGNED,CONTROLLER_REMOVED', label: 'Admin changes' },
+  { value: 'SETTINGS_UPDATED,USER_UPDATED,PLAYER_REMOVED,CONTROLLER_ASSIGNED,CONTROLLER_REMOVED,PASSWORD_RESET_LINK,PASSWORD_RESET', label: 'Admin changes' },
 ];
 
 const pretty = (a: string) => a.toLowerCase().replaceAll('_', ' ');

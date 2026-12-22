@@ -35,6 +35,9 @@ const userSchema = new Schema(
     bestStreak: { type: Number, default: 0, min: 0 },
     // Incremented on logout / password change to invalidate refresh tokens.
     tokenVersion: { type: Number, default: 0, select: false },
+    // One-time password reset link made by an admin: only the SHA-256 of the token is stored.
+    resetTokenHash: { type: String, default: null, select: false },
+    resetTokenExpiresAt: { type: Date, default: null, select: false },
   },
   {
     timestamps: true,
@@ -42,6 +45,8 @@ const userSchema = new Schema(
       transform(_doc, ret: Record<string, unknown>) {
         delete ret.password;
         delete ret.tokenVersion;
+        delete ret.resetTokenHash;
+        delete ret.resetTokenExpiresAt;
         delete ret.__v;
         return ret;
       },

@@ -8,6 +8,8 @@ import { DashboardPage } from './pages/DashboardPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { RegisterPage } from './pages/RegisterPage';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { ScanPage } from './pages/ScanPage';
 import { DisplayPage } from './pages/DisplayPage';
 import { QueuePage } from './pages/QueuePage';
@@ -44,6 +46,8 @@ const router = createBrowserRouter([
       { path: '/display', element: <DisplayPage /> },
       { path: '/login', element: <GuestRoute><LoginPage /></GuestRoute> },
       { path: '/register', element: <GuestRoute><RegisterPage /></GuestRoute> },
+      { path: '/forgot-password', element: <GuestRoute><ForgotPasswordPage /></GuestRoute> },
+      { path: '/reset-password', element: <ResetPasswordPage /> },
       {
         element: (
           <ProtectedRoute>

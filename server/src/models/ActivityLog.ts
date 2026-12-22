@@ -26,6 +26,8 @@ export const ACTIVITY_ACTIONS = [
   'CONTROLLER_ASSIGNED',
   'CONTROLLER_REMOVED',
   'USER_UPDATED',
+  'PASSWORD_RESET_LINK',
+  'PASSWORD_RESET',
   'PLAYER_REPLACED',
 ] as const;
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];

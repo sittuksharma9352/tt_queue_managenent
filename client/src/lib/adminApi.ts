@@ -20,6 +20,7 @@ export const adminApi = {
   removeFromQueue: (userId: string) => api.post<{ state: TableState }>('/admin/queue/remove', { userId }).then((r) => r.data.state),
   reassign: (userA: string, userB: string) => post('/admin/queue/reassign', { userA, userB }),
   setController: (userId: string | null) => post('/admin/controller', { userId }),
+  resetLink: (userId: string) => api.post<{ url: string; expiresAt: string; name: string }>(`/admin/players/${userId}/reset-link`).then((r) => r.data),
   closeSession: () => api.post<{ closed: boolean; state: TableState }>('/admin/session/close').then((r) => r.data),
 };
 

@@ -18,6 +18,7 @@ interface AuthApi {
   user: User | null;
   login: (identifier: string, password: string) => Promise<User>;
   register: (input: RegisterInput) => Promise<User>;
+  resetPassword: (token: string, password: string) => Promise<User>;
   logout: () => Promise<void>;
   reloadUser: () => Promise<void>;
 }
@@ -85,6 +86,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [applySession],
   );
 
+  const resetPassword = useCallback(
+    async (token: string, password: string) => {
+      const { data } = await api.post<AuthResponse>('/auth/reset-password', { token, password });
+      applySession(data);
+      return data.user;
+    },
+    [applySession],
+  );
+
   const logout = useCallback(async () => {
     try {
       await api.post('/auth/logout');
@@ -98,7 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(data.user);
   }, []);
 
-  const value = useMemo(() => ({ status, offline, user, login, register, logout, reloadUser }), [status, offline, user, login, register, logout, reloadUser]);
+  const value = useMemo(() => ({ status, offline, user, login, register, resetPassword, logout, reloadUser }), [status, offline, user, login, register, resetPassword, logout, reloadUser]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

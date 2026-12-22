@@ -35,6 +35,12 @@ export const registerSchema = z
   .refine((v) => v.email || v.phone, { message: 'Enter an email or a phone number', path: ['email'] });
 export type RegisterInput = z.infer<typeof registerSchema>;
 
+export const resetPasswordSchema = z.object({
+  token: z.string().trim().min(20).max(200),
+  password: passwordSchema,
+});
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+
 export const loginSchema = z.object({
   // Email or phone number (older accounts may also use their employee ID).
   identifier: z.string().trim().min(2).max(254),

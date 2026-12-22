@@ -1,3 +1,4 @@
+import * as authService from '../services/authService.js';
 import * as controllerService from '../services/controllerService.js';
 import type { RequestHandler } from 'express';
 import type { EngineDeps } from '../services/engine/context.js';
@@ -115,6 +116,10 @@ export function createAdminController(deps: EngineDeps, displayBaseUrl: string) 
   const listPlayers: RequestHandler = async (req, res) => {
     res.json(await playerService.listPlayers(playersQuery.parse(req.query)));
   };
+  const passwordResetLink: RequestHandler = async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await authService.createPasswordResetLink(admin(req), id(req.params.id), deps.scanBaseUrl));
+  };
   const updatePlayer: RequestHandler = async (req, res) => {
     res.json({ user: await playerService.updatePlayer(deps, admin(req), id(req.params.id), req.body) });
   };
@@ -154,6 +159,7 @@ export function createAdminController(deps: EngineDeps, displayBaseUrl: string) 
     rotateDisplayKey,
     listPlayers,
     updatePlayer,
+    passwordResetLink,
     activityLogs,
     analytics,
   };

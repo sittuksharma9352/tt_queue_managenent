@@ -37,7 +37,12 @@ export function LoginPage() {
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         {error && <Alert tone="error">{error}</Alert>}
         <TextField label="Phone or email" type="text" inputMode="email" autoCapitalize="none" autoComplete="username" value={identifier} onChange={(e) => setIdentifier(e.target.value)} required autoFocus />
-        <TextField label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        <div>
+          <TextField label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <Link to="/forgot-password" className="mt-1 inline-block text-sm font-semibold text-brand-800 hover:underline">
+            Forgot password?
+          </Link>
+        </div>
         <Button type="submit" block size="lg" loading={busy} disabled={!identifier || !password}>
           Log in
         </Button>

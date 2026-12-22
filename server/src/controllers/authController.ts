@@ -2,7 +2,7 @@ import type { CookieOptions, Request, RequestHandler, Response } from 'express';
 import type { AppConfig } from '../config/appConfig.js';
 import * as authService from '../services/authService.js';
 import { REFRESH_COOKIE_NAME, REFRESH_COOKIE_PATH } from '../services/tokenService.js';
-import type { LoginInput, RegisterInput } from '../validators/authSchemas.js';
+import type { LoginInput, RegisterInput, ResetPasswordInput } from '../validators/authSchemas.js';
 
 export function createAuthController(config: AppConfig) {
   const cookieOptions = (): CookieOptions => ({
@@ -46,6 +46,10 @@ export function createAuthController(config: AppConfig) {
     }
   };
 
+  const resetPassword: RequestHandler = async (req, res) => {
+    sendAuth(res, 200, await authService.resetPassword(req.body as ResetPasswordInput, config));
+  };
+
   const logout: RequestHandler = (_req, res) => {
     clearCookie(res);
     res.status(204).end();
@@ -61,5 +65,5 @@ export function createAuthController(config: AppConfig) {
     res.json({ user: await authService.getCurrentUser(req.user!.id) });
   };
 
-  return { register, login, refresh, logout, logoutAll, me };
+  return { register, login, refresh, resetPassword, logout, logoutAll, me };
 }

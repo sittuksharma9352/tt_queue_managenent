@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { QueueNowCard } from '../../components/admin/QueueNowCard';
+import { ResetLinkDialog } from '../../components/admin/ResetLinkDialog';
 import { Alert } from '../../components/ui/Alert';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
@@ -39,6 +40,7 @@ export function AdminPlayersPage() {
   const list = usePaged<AdminPlayer>('/admin/players', { search: term, status, role, page, limit: 20 });
   const { busy, run } = useAction(() => void list.reload());
   const [pending, setPending] = useState<Pending | null>(null);
+  const [resetLink, setResetLink] = useState<{ url: string; expiresAt: string; name: string } | null>(null);
   const table = useTableState();
   const controllerId = table.data?.controller?.id;
   // Where each player is right now, from the live table: playing, or waiting with their turn number.
@@ -200,6 +202,14 @@ export function AdminPlayersPage() {
                               >
                                 {p.accountStatus === 'ACTIVE' ? 'Suspend' : 'Reactivate'}
                               </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                loading={busy === `reset-${p.id}`}
+                                onClick={() => void run(`reset-${p.id}`, async () => setResetLink(await adminApi.resetLink(p.id)))}
+                              >
+                                Reset password
+                              </Button>
                             </>
                           )}
                         </div>
@@ -227,6 +237,7 @@ export function AdminPlayersPage() {
       >
         {text?.body}
       </ConfirmDialog>
+      <ResetLinkDialog link={resetLink} onClose={() => setResetLink(null)} />
     </div>
   );
 }

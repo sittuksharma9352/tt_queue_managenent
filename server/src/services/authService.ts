@@ -1,8 +1,9 @@
 import bcrypt from 'bcryptjs';
+import { createHash, randomBytes } from 'node:crypto';
 import type { AppConfig } from '../config/appConfig.js';
 import { UserModel } from '../models/User.js';
 import { HttpError } from '../utils/httpError.js';
-import { normalizePhone, type LoginInput, type RegisterInput } from '../validators/authSchemas.js';
+import { normalizePhone, type LoginInput, type RegisterInput, type ResetPasswordInput } from '../validators/authSchemas.js';
 import { logActivity } from './activityLogService.js';
 import { getSettings, isEmailDomainAllowed } from './settingsService.js';
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from './tokenService.js';
@@ -131,6 +132,38 @@ export async function refreshSession(refreshToken: string | undefined, config: A
     throw new HttpError(401, 'INVALID_TOKEN', 'Session is no longer valid. Please log in again.');
   }
   if (user.accountStatus !== 'ACTIVE') throw HttpError.forbidden('Your account is suspended. Contact an admin.');
+  return { user: toPublicUser(user), ...issueTokens(user, config) };
+}
+
+export const RESET_LINK_MINUTES = 30;
+const sha256 = (v: string) => createHash('sha256').update(v).digest('hex');
+
+/**
+ * Forgot password without email/SMS: an admin creates a one-time link and sends it to the player
+ * (e.g. on WhatsApp). A new link replaces the previous one.
+ */
+export async function createPasswordResetLink(adminId: string, userId: string, baseUrl: string): Promise<{ url: string; expiresAt: Date; name: string }> {
+  const token = randomBytes(32).toString('base64url');
+  const expiresAt = new Date(Date.now() + RESET_LINK_MINUTES * 60_000);
+  const user = await UserModel.findByIdAndUpdate(userId, { $set: { resetTokenHash: sha256(token), resetTokenExpiresAt: expiresAt } }, { new: true });
+  if (!user) throw HttpError.notFound('User not found');
+  await logActivity({ action: 'PASSWORD_RESET_LINK', userId: user._id, performedBy: adminId });
+  const url = new URL('/reset-password', baseUrl);
+  url.searchParams.set('token', token);
+  return { url: url.toString(), expiresAt, name: user.name };
+}
+
+/** Uses a reset link: sets the new password, signs out every other device and logs the player in. */
+export async function resetPassword(input: ResetPasswordInput, config: AppConfig): Promise<AuthResult> {
+  const password = await hashPassword(input.password, config.bcryptRounds);
+  const user = await UserModel.findOneAndUpdate(
+    { resetTokenHash: sha256(input.token), resetTokenExpiresAt: { $gt: new Date() } },
+    { $set: { password, resetTokenHash: null, resetTokenExpiresAt: null }, $inc: { tokenVersion: 1 } },
+    { new: true },
+  ).select('+tokenVersion');
+  if (!user) throw new HttpError(400, 'RESET_LINK_INVALID', 'This reset link has expired or was already used. Ask an admin for a new one.');
+  if (user.accountStatus !== 'ACTIVE') throw HttpError.forbidden('Your account is suspended. Contact an admin.');
+  await logActivity({ action: 'PASSWORD_RESET', userId: user._id, performedBy: user._id });
   return { user: toPublicUser(user), ...issueTokens(user, config) };
 }
 
