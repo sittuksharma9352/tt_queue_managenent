@@ -56,6 +56,7 @@ const router = createBrowserRouter([
         ),
         children: [
           { path: '/', element: <DashboardPage /> },
+          { path: '/tv', element: <DisplayPage inApp /> },
           { path: '/scan', element: <ScanPage /> },
           { path: '/queue', element: <QueuePage /> },
           { path: '/history', element: <HistoryPage /> },

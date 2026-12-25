@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router';
 import { JoinQrCard } from '../components/admin/JoinQrCard';
 import { ControllerPanel } from '../components/dashboard/ControllerPanel';
 import { NowPlaying } from '../components/dashboard/NowPlaying';
@@ -11,11 +13,29 @@ import { useAuth } from '../context/AuthContext';
 import { useMyStatus, useTableState } from '../hooks/useQueue';
 import { useTurnAlert } from '../hooks/useTurnAlert';
 
+/** The app opens on the TV screen once for someone who is already in the queue; after that Home stays Home. */
+let openedFor: string | null = null;
+
 export function DashboardPage() {
   const { user } = useAuth();
   const my = useMyStatus();
   const table = useTableState();
   useTurnAlert(my.data ?? null);
+  const navigate = useNavigate();
+  const userId = user!.id;
+  const stage = !my.data ? null : my.data.status === 'NOT_IN_QUEUE' ? 'out' : my.data.match ? 'match' : 'waiting';
+  const before = useRef<string | null>(null);
+  useEffect(() => {
+    if (!stage) return;
+    const was = before.current;
+    before.current = stage;
+    const opened = openedFor !== userId;
+    openedFor = userId;
+    // TV is the default screen: on opening the app, on joining, and when the match begins.
+    const joined = was === 'out' && stage !== 'out';
+    const called = was === 'waiting' && stage === 'match';
+    if ((opened && stage !== 'out') || joined || called) navigate('/tv');
+  }, [stage, navigate, userId]);
   const refreshAll = () => {
     void my.refresh();
     void table.refresh();

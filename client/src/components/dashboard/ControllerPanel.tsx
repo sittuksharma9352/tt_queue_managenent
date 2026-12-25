@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { useAuth } from '../../context/AuthContext';
 import { useAction } from '../../hooks/useAction';
 import { KickList } from './KickList';
@@ -37,9 +38,9 @@ export function ControllerPanel({ state, onChanged }: { state: TableState; onCha
     <section aria-label="Match controller" className="rounded-2xl bg-white p-4 ring-2 ring-brand-700">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold tracking-wide text-brand-800 uppercase">🎮 You're the match controller</h2>
-        <a href="/display" target="_blank" rel="noreferrer" className="text-sm font-semibold whitespace-nowrap text-brand-800 hover:underline">
+        <Link to="/tv" className="text-sm font-semibold whitespace-nowrap text-brand-800 hover:underline">
           📺 TV board
-        </a>
+        </Link>
       </div>
       {m?.id && m.status === 'READY' && (
         <div className="mt-3 space-y-2">

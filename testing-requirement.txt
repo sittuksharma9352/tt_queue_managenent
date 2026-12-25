@@ -430,6 +430,18 @@ TV-06  Logged-in ADMIN opens the board: panel "Admin - only you see
        match starts).
 TV-07  Logged-in CONTROLLER: same panel labelled "Match controller".
 TV-08  Logged-in normal player opening /display: NO result panel.
+TV-10  Every logged-in user has a "TV" tab in the menu: match on the
+       table, the full queue (own team outlined, first team marked
+       "Next"), latest results, and own status on top.
+TV-11  After joining (scan or "Join the queue myself"), when the app is
+       opened while in the queue, and when your match begins, the TV
+       screen opens by itself. Home can still be opened any time.
+TV-12  On the TV tab the admin and the controller can start the match,
+       choose who won, confirm / reject a reported result, and see
+       the join QR. Normal players see none of this.
+TV-13  On the TV tab the admin or the controller can choose another
+       controller (anyone waiting or playing). The old controller
+       loses the buttons at once; the new one is notified.
 TV-09  The public office TV (not logged in) NEVER shows the panel.
 
 ---------------------------------------------------------------------

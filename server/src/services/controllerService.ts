@@ -23,8 +23,8 @@ export async function isController(deps: EngineDeps, userId: string): Promise<bo
   return (await getController(deps))?.id === userId;
 }
 
-/** Admin sets (userId) or removes (null) the match controller of the open session. */
-export async function assignController(deps: EngineDeps, adminId: string, userId: string | null): Promise<void> {
+/** Admin sets (userId) or removes (null) the match controller; a controller may hand the role on. */
+export async function assignController(deps: EngineDeps, adminId: string, userId: string | null, by = 'An admin'): Promise<void> {
   const open = await GameSessionModel.exists({ tableId: deps.tableId, status: 'OPEN' });
   if (!open) throw new HttpError(409, 'NO_SESSION', 'Nobody is playing yet. A controller can be chosen once players join.');
   await runLocked(deps, 'require', async (ctx, sessionId) => {
@@ -37,7 +37,7 @@ export async function assignController(deps: EngineDeps, adminId: string, userId
     await GameSessionModel.updateOne({ _id: sessionId }, { $set: { controllerId: userId } }, { session: ctx.session });
     if (userId) {
       ctx.log({ action: 'CONTROLLER_ASSIGNED', userId, sessionId, performedBy: adminId });
-      ctx.notify([userId], 'An admin made you the match controller. You can now confirm who won each match.', { kind: 'QUEUE' });
+      ctx.notify([userId], `${by} made you the match controller. You can now confirm who won each match.`, { kind: 'QUEUE' });
     } else if (previous) {
       ctx.log({ action: 'CONTROLLER_REMOVED', userId: previous, sessionId, performedBy: adminId });
     }

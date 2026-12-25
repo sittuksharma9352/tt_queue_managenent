@@ -330,6 +330,18 @@ describe('auto-start (default on)', () => {
 });
 
 describe('match controller', () => {
+  it('a controller can hand the role to someone playing or waiting; other players cannot', async () => {
+    const players = await createPlayers(ctx.config, pNames(7));
+    await joinInOrder(players.slice(0, 6));
+    await api.admin(admin, 'post', '/controller', { userId: players[4]!.id }).expect(200);
+    await api.control(players[0]!, '/controller', { userId: players[0]!.id }).expect(403);
+    await api.control(players[4]!, '/controller', { userId: players[6]!.id }).expect(409); // not in the queue
+    const res = await api.control(players[4]!, '/controller', { userId: players[0]!.id }).expect(200);
+    expect(res.body.controller.id).toBe(players[0]!.id);
+    await api.control(players[4]!, '/controller', { userId: players[4]!.id }).expect(403); // handed over: no power left
+    await api.control(admin, '/controller', { userId: players[4]!.id }).expect(200);
+  });
+
   it('the controller and admins can kick out any player; other players cannot', async () => {
     const players = await createPlayers(ctx.config, pNames(6));
     await joinInOrder(players); // P1+P2 vs P3+P4 on the table, P5+P6 waiting

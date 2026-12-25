@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet } from 'react-router';
+import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../../context/AuthContext';
 import { useRealtime } from '../../context/RealtimeContext';
 import { Logo } from './Logo';
@@ -6,6 +6,7 @@ import { Avatar } from '../ui/PlayerChip';
 
 const NAV = [
   { to: '/', label: 'Home', icon: '🏠', end: true },
+  { to: '/tv', label: 'TV', icon: '📺', end: false },
   { to: '/scan', label: 'Scan', icon: '📷', end: false },
   { to: '/history', label: 'Results', icon: '🏆', end: false },
   { to: '/profile', label: 'Profile', icon: '👤', end: false },
@@ -23,6 +24,7 @@ function LiveDot() {
 
 export function AppShell() {
   const { user, logout } = useAuth();
+  const onTv = useLocation().pathname === '/tv';
   const nav = user?.role === 'ADMIN' ? [...NAV, { to: '/admin', label: 'Admin', icon: '🛠️', end: false }] : NAV;
   return (
     <div className="min-h-dvh pb-20 lg:pb-0">
@@ -58,7 +60,7 @@ export function AppShell() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-5">
+      <main className={onTv ? '' : 'mx-auto max-w-5xl px-4 py-5'}>
         <Outlet />
       </main>
 

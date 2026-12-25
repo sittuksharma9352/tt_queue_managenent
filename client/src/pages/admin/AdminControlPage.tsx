@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { useState } from 'react';
 import { ControllerCard } from '../../components/admin/ControllerCard';
 import { JoinQrCard } from '../../components/admin/JoinQrCard';
@@ -35,9 +36,9 @@ export function AdminControlPage() {
       {needsAttention && <Alert tone="warning">⚠️ The current match needs an admin decision.</Alert>}
       {table.error && <Alert tone="warning">Live data could not be refreshed. Showing the last known state.</Alert>}
       <div className="flex justify-end">
-        <a href="/display" target="_blank" rel="noreferrer" className="rounded-xl bg-brand-900 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800">
-          📺 Open TV board (with result buttons)
-        </a>
+        <Link to="/tv" className="rounded-xl bg-brand-900 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800">
+          📺 Open TV screen
+        </Link>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">

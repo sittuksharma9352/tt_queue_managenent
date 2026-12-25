@@ -48,7 +48,7 @@ export function ScanPage() {
         const { data } = await api.post<{ outcome: JoinOutcome }>('/queue/join', { qrToken: token });
         toast.show(OUTCOME_TEXT[data.outcome], data.outcome === 'JOINED' ? 'success' : 'info');
         if ('vibrate' in navigator) navigator.vibrate?.(80);
-        navigate('/', { replace: true });
+        navigate('/tv', { replace: true });
       } catch (err) {
         setError({ message: errorMessage(err), code: errorCode(err) });
         sentToken.current = null;
@@ -102,7 +102,7 @@ export function ScanPage() {
         </Alert>
       )}
 
-      {!alreadyIn && <AdminJoinButton onJoined={() => navigate('/', { replace: true })} />}
+      {!alreadyIn && <AdminJoinButton onJoined={() => navigate('/tv', { replace: true })} />}
 
       <Card>
         <QrScanner onDecode={onDecode} paused={joining} autoStart={!!me && !alreadyIn} />
