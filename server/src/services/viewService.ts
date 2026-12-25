@@ -5,6 +5,7 @@ import { MatchModel } from '../models/Match.js';
 import { QueueEntryModel } from '../models/QueueEntry.js';
 import { UserModel } from '../models/User.js';
 import type { EngineDeps } from './engine/context.js';
+import { isRequestOpen, SWITCH_REQUEST_TTL_MS } from './partnerSwitchService.js';
 import { getController } from './controllerService.js';
 import { getSettings } from './settingsService.js';
 
@@ -159,6 +160,7 @@ export async function getMyStatus(deps: EngineDeps, userId: string) {
   let groupsAhead: number | null = null;
   let playersAhead: number | null = null;
   let playersBehind: number | null = null;
+  let partnerSwitch: Awaited<ReturnType<typeof switchView>> = null;
   let afterIds: string[] = []; // the group whose turn comes right before mine
   if (entry.status === 'WAITING') {
     const waiting = waitingRaw.map((e) => ({ userId: str(e.userId), queueNumber: e.queueNumber, partnerId: e.partnerId ? str(e.partnerId) : null }));
@@ -167,6 +169,7 @@ export async function getMyStatus(deps: EngineDeps, userId: string) {
       ...teams.map((t) => ({ priority: t.priority, members: t.players.map((p) => p.userId) })),
       ...unpaired.map((p) => ({ priority: p.queueNumber, members: [p.userId] })),
     ].sort((a, b) => a.priority - b.priority);
+    partnerSwitch = await switchView(deps.now(), userId, groups, waitingRaw);
     const idx = groups.findIndex((g) => g.members.includes(userId));
     position = idx + 1;
     groupsAhead = idx;
@@ -228,11 +231,52 @@ export async function getMyStatus(deps: EngineDeps, userId: string) {
     averageMatchSeconds: wait?.averageMatchSeconds ?? null,
     partner: matchView ? (matchView.teammates[0] ?? null) : entry.partnerId ? ref(str(entry.partnerId)) : null,
     match: matchView,
+    /** Who I can ask to be my partner, and open requests (null when switching isn't possible). */
+    partnerSwitch,
     isChampion,
     championStreak: isChampion ? gs!.championStreak : 0,
     /** Admin made me the match controller (only while I'm in the queue / playing). */
     isController: !!gs?.controllerId && str(gs.controllerId) === userId,
     stats,
+  };
+}
+
+interface SwitchEntry {
+  userId: unknown;
+  switchRequestTo?: unknown;
+  switchRequestAt?: Date | null;
+  switchDeclinedBy?: unknown[] | null;
+}
+
+/** Partner switching for one waiting player. A new pair always plays at the later of the two turns. */
+async function switchView(now: Date, userId: string, groups: Array<{ members: string[] }>, entries: SwitchEntry[]) {
+  const myIdx = groups.findIndex((g) => g.members.includes(userId));
+  if (myIdx < 0 || groups[myIdx]!.members.length !== 2) return null;
+  const mine = entries.find((e) => str(e.userId) === userId);
+  const declined = (mine?.switchDeclinedBy ?? []).map(str);
+  const names = await nameMap(groups.flatMap((g) => g.members));
+  const others = groups.flatMap((g, i) =>
+    i === myIdx || g.members.length !== 2
+      ? []
+      : g.members.map((id) => ({
+          id,
+          name: names.get(id) ?? 'Player',
+          partnerName: names.get(g.members.find((m) => m !== id)!) ?? 'Player',
+          turn: i + 1,
+          newTurn: Math.max(i, myIdx) + 1,
+        })),
+  );
+  const expiresInMs = (at: Date) => Math.max(0, SWITCH_REQUEST_TTL_MS - (now.getTime() - at.getTime()));
+  const sentTo = isRequestOpen(mine?.switchRequestAt, now) ? others.find((o) => o.id === str(mine!.switchRequestTo)) : undefined;
+  return {
+    options: others.map((o) => ({ ...o, declined: declined.includes(o.id) })),
+    sent: sentTo ? { ...sentTo, expiresInMs: expiresInMs(mine!.switchRequestAt!) } : null,
+    received: entries
+      .filter((e) => e.switchRequestTo && str(e.switchRequestTo) === userId && isRequestOpen(e.switchRequestAt, now))
+      .flatMap((e) => {
+        const from = others.find((o) => o.id === str(e.userId));
+        return from ? [{ ...from, expiresInMs: expiresInMs(e.switchRequestAt!) }] : [];
+      }),
   };
 }
 

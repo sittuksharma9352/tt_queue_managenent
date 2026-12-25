@@ -42,7 +42,8 @@ Test data you need
       their partner, the match on the table, their wins / matches.
     - Can leave the queue / match at any time (big red button).
     - Can report the result of a match they played in.
-    - CANNOT: change the queue order, choose a partner, start a match,
+    - CAN: ask another waiting player to become partners (R13).
+    - CANNOT: change the queue order, force a partner, start a match,
       confirm results, remove other players.
 
 1.2 ADMIN
@@ -99,6 +100,11 @@ R11 Optional streak limit: champions leave after N wins in a row
     (OFF by default).
 R12 The join QR code changes every 60 seconds (rotating mode); a
     photo of an old code must not work.
+R13 Partner switch: a waiting player (who has a partner) may ask
+    another waiting player (who has a partner) to pair up. It happens
+    only if that player accepts. The new pair plays at the LATER of
+    the two turns; the two old partners become a pair on the EARLIER
+    turn. No other pair in the queue moves.
 
 ---------------------------------------------------------------------
 3. USER (PLAYER) MODULE
@@ -168,6 +174,16 @@ USR-29  Estimated wait countdown is shown and reduces over time
         (about 6 minutes per match ahead - it is an estimate).
 USR-30  "Your partner" shows the partner's name; when alone it shows
         "Waiting for a partner - the next player who joins...".
+USR-30a "Change partner" button: shown only while waiting WITH a
+        partner and when another complete pair is waiting. The list
+        shows each player and what your turn becomes.
+USR-30b Ask a player: Home shows "Waiting for X to accept..." with
+        Cancel. X gets an alert and a yellow card with No / Accept.
+USR-30c Accept: both become partners at the later turn (R13); all
+        four players see their new partner.
+USR-30d No: nothing changes; the same player cannot be asked again
+        for this turn in the queue ("Said no").
+USR-30e Cancel, or no answer in 3 minutes: the request disappears.
 USR-31  "Alert me when it's my turn" button: allows notifications.
         Expected: when the player becomes next / is called to the
         table the phone vibrates (Android), beeps, the tab title
@@ -257,6 +273,12 @@ Q-16  Two players scan at the same second: both join, no duplicates,
 Q-17  Daily reset: at the reset time the session closes, queue empties,
       an unfinished match is cancelled. (Can be tested by setting the
       reset time 2 minutes ahead, then restoring 19:00.)
+Q-19  Partner switch, fairness: waiting A+B (1), C+D (2), E+F (3).
+      A asks E, E accepts. Expected: B+F (1), C+D (2), A+E (3).
+      Same result if E asks A. C+D must not move.
+Q-20  Partner switch when a match ends first: A asked E, but A is
+      called to the table before E answers. Expected: the request
+      disappears and nothing changes.
 Q-18  Network drop: turn phone Wi-Fi off for 30 seconds and back on.
       Expected: "Reconnecting" then live data again, correct state.
 

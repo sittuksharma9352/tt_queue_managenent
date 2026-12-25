@@ -60,6 +60,21 @@ export interface MyMatch {
   resultReport: { winnerSide: Side; scores: Scores | null; reportedBySide: Side | null } | null;
 }
 
+export interface SwitchOption {
+  id: string;
+  name: string;
+  partnerName: string;
+  turn: number;
+  /** The turn we would both play at. */
+  newTurn: number;
+}
+export type SwitchRequest = SwitchOption & { expiresInMs: number };
+export interface PartnerSwitchState {
+  options: Array<SwitchOption & { declined: boolean }>;
+  sent: SwitchRequest | null;
+  received: SwitchRequest[];
+}
+
 export type MyStatus =
   | { status: 'NOT_IN_QUEUE'; stats: Stats }
   | {
@@ -76,6 +91,8 @@ export type MyStatus =
       averageMatchSeconds: number | null;
       partner: PlayerRef | null;
       match: MyMatch | null;
+      /** Null when I can't change partner (playing, or no partner yet). */
+      partnerSwitch: PartnerSwitchState | null;
       isChampion: boolean;
       isController: boolean;
       championStreak: number;

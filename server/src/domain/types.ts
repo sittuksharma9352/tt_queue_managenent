@@ -81,6 +81,7 @@ export const PARTNER_CHANGE_REASONS = [
   'PARTNER_CALLED_FOR_SINGLES', // partner was taken into a singles match
   'PARTNER_PROMOTED_TO_TABLE', // partner taken to complete a champion's team
   'ADMIN_REASSIGN',
+  'PLAYER_SWITCH', // two waiting players agreed to become partners
 ] as const;
 export type PartnerChangeReason = (typeof PARTNER_CHANGE_REASONS)[number];
 

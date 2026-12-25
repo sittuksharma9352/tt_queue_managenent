@@ -75,6 +75,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     socket.on('player:notification', (n: { message: string; kind?: string }) => {
       toast.show(n.message, NOTIFICATION_TONE[n.kind ?? ''] ?? 'info', n.kind === 'MATCH_READY' ? 10_000 : 6000);
       if (n.kind === 'MATCH_READY') alertPlayer("It's your turn – go to the table!");
+      if (n.kind === 'PARTNER_REQUEST') alertPlayer(n.message);
     });
 
     socket.connect();

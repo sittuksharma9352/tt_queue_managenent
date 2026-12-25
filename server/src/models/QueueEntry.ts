@@ -12,6 +12,10 @@ const queueEntrySchema = new Schema(
     active: { type: Boolean, default: true, required: true },
     partnerId: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     teamId: { type: Schema.Types.ObjectId, ref: 'Team', default: null },
+    // My open "be my partner" request (one at a time, expires) and who already said no to me.
+    switchRequestTo: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    switchRequestAt: { type: Date, default: null },
+    switchDeclinedBy: { type: [Schema.Types.ObjectId], default: [] },
     joinedAt: { type: Date, default: () => new Date(), required: true },
     calledAt: { type: Date, default: null },
     checkedInAt: { type: Date, default: null },

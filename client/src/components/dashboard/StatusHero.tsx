@@ -5,6 +5,7 @@ import { Card } from '../ui/Card';
 import { MatchPanel } from './MatchPanel';
 import { WaitCountdown } from './WaitCountdown';
 import { AlertMeButton } from './AlertMeButton';
+import { PartnerSwitch } from './PartnerSwitch';
 import { AdminJoinButton } from './AdminJoinButton';
 
 interface Props {
@@ -90,6 +91,7 @@ export function StatusHero({ me, user, onChanged }: Props) {
           )}
         </div>
         <div className="space-y-4 p-5">
+          {me.partnerSwitch && me.position && <PartnerSwitch data={me.partnerSwitch} myTurn={me.position} onChanged={onChanged} />}
           <div>
             <p className="text-xs font-semibold tracking-wide text-gray-500 uppercase">You play after</p>
             {afterText ? (

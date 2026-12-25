@@ -180,3 +180,42 @@ export function reassignPartners(players: readonly WaitingPlayer[], a: string, b
   const paired = pairUnpaired(result);
   return { players: paired.players, changes: [...changes, ...paired.changes] };
 }
+
+/**
+ * Two waiting players from different pairs agree to become partners.
+ *
+ * Fairness: the new pair plays at the LATER of the two turns and the two players left behind
+ * become partners on the EARLIER turn. The player coming from the earlier pair trades queue
+ * numbers with the later player's old partner, so each turn keeps exactly the same two queue
+ * numbers and no other pair in the queue moves.
+ */
+export function switchPartners(players: readonly WaitingPlayer[], a: string, b: string): PairingResult {
+  if (a === b) throw new DomainError('INCONSISTENT_PAIRING', 'A player cannot partner themself');
+  const { teams } = getTeams(players);
+  const teamA = teams.find((t) => t.players.some((p) => p.userId === a));
+  const teamB = teams.find((t) => t.players.some((p) => p.userId === b));
+  if (!teamA || !teamB) throw new DomainError('PLAYER_NOT_FOUND', 'Both players must be waiting with a partner');
+  if (teamA === teamB) throw new DomainError('INCONSISTENT_PAIRING', 'These players are already partners');
+
+  const aIsEarlier = teamA.priority < teamB.priority;
+  const [earlyTeam, lateTeam] = aIsEarlier ? [teamA, teamB] : [teamB, teamA];
+  const [early, late] = aIsEarlier ? [a, b] : [b, a];
+  const earlyPlayer = earlyTeam.players.find((p) => p.userId === early)!;
+  const earlyMate = earlyTeam.players.find((p) => p.userId !== early)!;
+  const latePlayer = lateTeam.players.find((p) => p.userId === late)!;
+  const lateMate = lateTeam.players.find((p) => p.userId !== late)!;
+
+  const next = new Map<string, WaitingPlayer>([
+    [early, { ...earlyPlayer, queueNumber: lateMate.queueNumber, partnerId: late }],
+    [late, { ...latePlayer, partnerId: early }],
+    [earlyMate.userId, { ...earlyMate, partnerId: lateMate.userId }],
+    [lateMate.userId, { ...lateMate, queueNumber: earlyPlayer.queueNumber, partnerId: earlyMate.userId }],
+  ]);
+  const changes: PartnerChange[] = [earlyPlayer, latePlayer, earlyMate, lateMate].map((p) => ({
+    userId: p.userId,
+    previousPartnerId: p.partnerId,
+    newPartnerId: next.get(p.userId)!.partnerId,
+    reason: 'PLAYER_SWITCH',
+  }));
+  return { players: sortByQueue(players.map((p) => next.get(p.userId) ?? { ...p })), changes };
+}

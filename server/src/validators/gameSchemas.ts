@@ -16,6 +16,7 @@ export const cancelSchema = z.object({ reason: z.string().trim().min(3).max(300)
 export const versionSchema = z.object({ version });
 export const replaceSchema = z.object({ outUserId: objectId, inUserId: objectId, version });
 export const userIdSchema = z.object({ userId: objectId });
+export const switchRespondSchema = z.object({ userId: objectId, accept: z.boolean() });
 export const controllerSchema = z.object({ userId: objectId.nullable() });
 export const reassignSchema = z
   .object({ userA: objectId, userB: objectId })

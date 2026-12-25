@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'express';
 import type { EngineDeps } from '../services/engine/context.js';
 import * as queueService from '../services/queueService.js';
+import * as switchService from '../services/partnerSwitchService.js';
 import * as viewService from '../services/viewService.js';
 
 export function createQueueController(deps: EngineDeps) {
@@ -27,5 +28,20 @@ export function createQueueController(deps: EngineDeps) {
     res.json(await viewService.getTableView(deps, { includeIds: true }));
   };
 
-  return { join, quit, checkIn, me, state };
+  const requestSwitch: RequestHandler = async (req, res) => {
+    await switchService.requestSwitch(deps, req.user!.id, req.body.userId as string);
+    res.status(201).json({ me: await viewService.getMyStatus(deps, req.user!.id) });
+  };
+
+  const cancelSwitch: RequestHandler = async (req, res) => {
+    await switchService.cancelSwitch(deps, req.user!.id);
+    res.json({ me: await viewService.getMyStatus(deps, req.user!.id) });
+  };
+
+  const respondSwitch: RequestHandler = async (req, res) => {
+    await switchService.respondSwitch(deps, req.user!.id, req.body.userId as string, req.body.accept as boolean);
+    res.json({ me: await viewService.getMyStatus(deps, req.user!.id) });
+  };
+
+  return { join, quit, checkIn, me, state, requestSwitch, cancelSwitch, respondSwitch };
 }

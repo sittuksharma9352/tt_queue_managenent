@@ -21,6 +21,21 @@ export async function persistWaitingPartners(ctx: TxContext, state: TableState, 
   if (ops.length > 0) await QueueEntryModel.bulkWrite(ops, { session: ctx.session });
 }
 
+/** Persists swapped queue numbers. Goes through negative values because numbers are unique per session. */
+export async function persistQueueNumbers(ctx: TxContext, state: TableState, after: readonly WaitingPlayer[]) {
+  const before = new Map(waitingOf(state).map((p) => [p.userId, p.queueNumber]));
+  const moved = after.filter((p) => before.has(p.userId) && before.get(p.userId) !== p.queueNumber);
+  for (const sign of [-1, 1]) {
+    for (const p of moved) {
+      await QueueEntryModel.updateOne(
+        { sessionId: state.gs._id, userId: oid(p.userId), active: true, status: 'WAITING' },
+        { $set: { queueNumber: sign * p.queueNumber } },
+        { session: ctx.session },
+      );
+    }
+  }
+}
+
 /** Writes audit logs and live notifications for partner changes. */
 export async function recordPartnerChanges(ctx: TxContext, sessionId: Types.ObjectId, changes: readonly PartnerChange[]) {
   if (changes.length === 0) return;
