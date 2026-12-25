@@ -70,8 +70,8 @@ describe('switching with the partnerless last player', () => {
 
   it('the random fill takes from the last pair, only when the turn would be skipped', () => {
     const r = switchPartners(queue(), 'Sandeep', 'Deependra', 6).players;
-    expect(turns(fillLoneTurn(r, 1, () => 0)!.players)).toEqual(['Deependra+Pankaj', 'Gambhir+Mayank', 'Sandeep']);
-    expect(fillLoneTurn(r, 3, () => 0)).toBeNull(); // no match can form yet
-    expect(fillLoneTurn(queue(), 1, () => 0)).toBeNull(); // last in line: nothing to rescue
+    expect(turns(fillLoneTurn(r, 1, (c) => c[0]!)!.players)).toEqual(['Deependra+Pankaj', 'Gambhir+Mayank', 'Sandeep']);
+    expect(fillLoneTurn(r, 3, (c) => c[0]!)).toBeNull(); // no match can form yet
+    expect(fillLoneTurn(queue(), 1, (c) => c[0]!)).toBeNull(); // last in line: nothing to rescue
   });
 });

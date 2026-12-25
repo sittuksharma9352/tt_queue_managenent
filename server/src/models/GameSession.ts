@@ -20,6 +20,9 @@ const gameSessionSchema = new Schema(
     controllerId: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     // Incremented at the start of every state-changing transaction. Concurrent transactions
     // touching the same session conflict and are retried → operations are serialized.
+    // Everyone the system picked as a partner for a player left alone (one item per pick), so
+    // the same person is not picked again while someone else could be.
+    autoPicked: { type: [Schema.Types.ObjectId], default: [] },
     lockSeq: { type: Number, default: 0 },
     openedAt: { type: Date, default: () => new Date(), required: true },
     closedAt: { type: Date, default: null },

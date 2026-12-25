@@ -225,19 +225,19 @@ export function joinLonePlayer(
 
 /**
  * Last resort before a match forms: if the next match (needing `teamsNeeded` waiting pairs) would
- * skip a partnerless player, give them a random player of the LAST pair, which delays nobody.
+ * skip a partnerless player, give them a player of the LAST pair (chosen by `pick`), which delays nobody.
  */
 export function fillLoneTurn(
   players: readonly WaitingPlayer[],
   teamsNeeded: number,
-  pickIndex: (n: number) => number,
+  pick: (candidates: string[]) => string,
 ): PairingResult | null {
   const lone = findLoneTurn(players);
   const { teams } = getTeams(players);
   const lastCalled = teams[teamsNeeded - 1];
   if (!lone || !lastCalled || lastCalled.priority < lone.queueNumber) return null;
   const lastTeam = teams[teams.length - 1]!;
-  return joinLonePlayer(players, lone.userId, lastTeam.players[pickIndex(2)]!.userId, 'TURN_FILL');
+  return joinLonePlayer(players, lone.userId, pick(lastTeam.players.map((p) => p.userId)), 'TURN_FILL');
 }
 
 /** True if this player may take part in a partner switch (see switchPartners). */

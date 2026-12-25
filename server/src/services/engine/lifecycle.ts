@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto';
+import { drawPartner, recordAutoPick } from './autoPick.js';
 import type { Types } from 'mongoose';
 import { findLoneTurn } from '../../domain/pairing.js';
 import { applyMatchResult, playersReturningOnCancel } from '../../domain/results.js';
@@ -246,8 +246,13 @@ export async function completeActiveMatch(
   const allowed = new Set(requeueable.map((u) => String(u._id)));
   const requeued: string[] = [];
   // The first one back becomes the partner of a player whose turn is waiting for one: draw lots.
-  const order = [...outcome.requeue];
-  if (order.length === 2 && findLoneTurn(waitingOf(state)) && randomInt(2) === 1) order.reverse();
+  let order = [...outcome.requeue];
+  const losers = order.filter((id) => allowed.has(id) && outcome.losers.includes(id));
+  if (losers.length > 0 && findLoneTurn(waitingOf(state))) {
+    const picked = drawPartner(state, losers);
+    order = [picked, ...order.filter((id) => id !== picked)];
+    await recordAutoPick(ctx, state, picked);
+  }
   for (const id of order) {
     if (!allowed.has(id)) continue;
     await enqueueUser(ctx, sessionId, id, null);

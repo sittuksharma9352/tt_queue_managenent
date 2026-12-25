@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
+import { GameSessionModel } from '../../src/models/GameSession.js';
 import { QueueEntryModel } from '../../src/models/QueueEntry.js';
 import { client, createPlayers, names, pNames, type TestUser } from '../support/fixtures.js';
 import { makeApp, useTestDatabase } from '../support/testApp.js';
@@ -160,5 +161,65 @@ describe('switch with a partnerless player (the Pankaj case)', () => {
     const { w } = await afterSwitch();
     const res = await Promise.all([w.Mayank, w.Gambhir].map((u) => post(u, '/offer', { userId: w.Pankaj.id, accept: true })));
     expect(res.map((r) => r.status).sort()).toEqual([200, 409]);
+  });
+});
+
+describe('auto-picked players take turns (the Asif case)', () => {
+  // Repeated because the first draw is random: both outcomes must follow the same rules.
+  it.each([1, 2, 3, 4])('full story, run %i: the picked loser is not picked again next time', async () => {
+    const list = await createPlayers(config, ['Utkarsh', 'Ashish', 'Asif', 'Shivam', 'Pankaj', 'Caram', 'Mayank', 'Sudhir', 'Deependra']);
+    for (const u of list) await api.join(u).expect(201);
+    const w = Object.fromEntries(list.map((u) => [u.name, u]));
+    const [boss] = await createPlayers(config, ['Boss'], 'ADMIN');
+    const table = async () => (await api.state(w.Utkarsh!)).currentMatch;
+    const finish = async () => {
+      const m = await table();
+      if (m.status === 'READY') await api.control(boss!, `/matches/${m.id}/start`).expect(200);
+      await api.control(boss!, `/matches/${m.id}/declare-winner`, { winnerSide: 'A' }).expect(200);
+      return names((await table()).teamB).sort();
+    };
+    const swap = async (from: string, to: string) => {
+      await post(w[from]!, '', { userId: w[to]!.id }).expect(201);
+      await post(w[to]!, '/respond', { userId: w[from]!.id, accept: true }).expect(200);
+    };
+
+    await swap('Caram', 'Deependra');
+    for (const n of ['Mayank', 'Sudhir']) await post(w[n]!, '/offer', { userId: w.Pankaj!.id, accept: false }).expect(200);
+
+    // Match 1 ends: one loser is drawn for Pankaj ("picked" is Asif in the story).
+    const second = await finish();
+    const picked = second.find((n) => n !== 'Pankaj')!;
+    const other = picked === 'Asif' ? 'Shivam' : 'Asif';
+    expect(await order(w.Utkarsh!)).toEqual(['Mayank+Sudhir', 'Caram+Deependra', other]);
+
+    // Match 2: Pankaj + picked lose too.
+    expect(await finish()).toEqual(['Mayank', 'Sudhir']);
+    expect(await order(w.Utkarsh!)).toEqual(['Caram+Deependra', ['Pankaj', other].sort().join('+'), picked]);
+
+    // The picked player asks the other loser to play together.
+    await swap(picked, other);
+    expect(await order(w.Utkarsh!)).toEqual(['Caram+Deependra', 'Pankaj', 'Asif+Shivam']);
+
+    // Match 3 ends: Caram + Deependra play, Pankaj gets one of Mayank / Sudhir for the next turn.
+    expect(await finish()).toEqual(['Caram', 'Deependra']);
+    const [pankajTeam, ...rest] = await order(w.Utkarsh!);
+    const third = pankajTeam.split('+').find((n: string) => n !== 'Pankaj');
+    expect(['Mayank', 'Sudhir']).toContain(third);
+    expect(rest).toEqual(['Asif+Shivam', third === 'Mayank' ? 'Sudhir' : 'Mayank']);
+  });
+
+  it.each([1, 2, 3, 4])('someone already picked is skipped for the other loser, run %i', async () => {
+    const list = await createPlayers(config, ['U1', 'A1', 'X1', 'Y1', 'L1', 'S1', 'M1', 'M2', 'D1']);
+    for (const u of list) await api.join(u).expect(201);
+    const w = Object.fromEntries(list.map((u) => [u.name, u]));
+    // X was drawn earlier in this session.
+    await GameSessionModel.updateOne({ status: 'OPEN' }, { $set: { autoPicked: [w.X1!.id] } });
+    await post(w.S1!, '', { userId: w.D1!.id }).expect(201);
+    await post(w.D1!, '/respond', { userId: w.S1!.id, accept: true }).expect(200);
+    const [boss] = await createPlayers(config, ['Boss'], 'ADMIN');
+    const m = (await api.state(w.U1!)).currentMatch;
+    if (m.status === 'READY') await api.control(boss!, `/matches/${m.id}/start`).expect(200);
+    await api.control(boss!, `/matches/${m.id}/declare-winner`, { winnerSide: 'A' }).expect(200);
+    expect(names((await api.state(w.U1!)).currentMatch.teamB).sort()).toEqual(['L1', 'Y1']);
   });
 });

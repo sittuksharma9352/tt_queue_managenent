@@ -1,5 +1,5 @@
 import type { Types } from 'mongoose';
-import { randomInt } from 'node:crypto';
+import { drawPartner, recordAutoPick } from './autoPick.js';
 import { fillLoneTurn, findLoneTurn, pairUnpaired } from '../../domain/pairing.js';
 import { planNextMatch, type PlannedMatch } from '../../domain/planner.js';
 import type { PartnerChange } from '../../domain/types.js';
@@ -32,15 +32,17 @@ export async function tryPlan(ctx: TxContext, sessionId: Types.ObjectId): Promis
   }
   if (await normalizePairs(ctx, state)) state = await loadState(ctx, sessionId);
 
-  // A switch left someone alone, nobody agreed to join them and their turn is here: pick at random.
+  // A switch left someone alone, nobody agreed to join them and their turn is here: draw someone.
   const lone = findLoneTurn(waitingOf(state));
   const mustFill = !!lone && !!entryOf(state, lone.userId)?.leftBySwitch;
   const championCount = championsOf(state)?.players.length ?? 0;
-  const filled = !mustFill || championCount === 1 ? null : fillLoneTurn(waitingOf(state), championCount === 2 ? 1 : 2, (n) => randomInt(n));
+  const drawFrom = state;
+  const filled = !mustFill || championCount === 1 ? null : fillLoneTurn(waitingOf(state), championCount === 2 ? 1 : 2, (c) => drawPartner(drawFrom, c));
   if (filled) {
     await persistWaitingPartners(ctx, state, filled.players);
     await persistQueueNumbers(ctx, state, filled.players);
     await recordPartnerChanges(ctx, sessionId, filled.changes);
+    await recordAutoPick(ctx, state, filled.changes[0]!.newPartnerId!);
     state = await loadState(ctx, sessionId);
   }
 

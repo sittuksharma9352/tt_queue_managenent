@@ -112,6 +112,8 @@ R14 Switch with the partnerless LAST player: the new pair plays on
     b) a new player who scans is paired with them at once;
     c) if nobody has said yes when the table gets free, one of the
        two losers (random) becomes the partner and plays again;
+    The system does not pick the same player again while the other
+       candidate has been picked fewer times that day.
     d) if the losers do not rejoin (setting OFF), a random player of
        the LAST pair is moved to them.
 
@@ -300,6 +302,9 @@ Q-22  After Q-21 Mayank says yes. Expected: Pankaj+Mayank (1),
 Q-23  After Q-21 both say no and Ashish+Utkarsh win. Expected: Pankaj
       + Shivam or Mahen (random) play next; the other loser goes to
       the end of the queue.
+Q-24  Continue Q-23: the picked loser and Pankaj lose again. In the
+      next automatic pick between two losers, someone already picked
+      that day is NOT chosen if the other was picked fewer times.
 Q-18  Network drop: turn phone Wi-Fi off for 30 seconds and back on.
       Expected: "Reconnecting" then live data again, correct state.
 
