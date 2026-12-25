@@ -43,6 +43,11 @@ export async function recordPartnerChanges(ctx: TxContext, sessionId: Types.Obje
     [...new Set(changes.flatMap((c) => [c.userId, c.newPartnerId, c.previousPartnerId].filter((x): x is string => !!x)))],
     ctx.session,
   );
+  // Remember who lost their partner to someone else's switch (cleared once they have a partner).
+  const abandoned = changes.filter((c) => c.newPartnerId === null && (c.reason === 'PLAYER_SWITCH' || c.reason === 'TURN_FILL')).map((c) => oid(c.userId));
+  const paired = changes.filter((c) => c.newPartnerId !== null).map((c) => oid(c.userId));
+  if (abandoned.length > 0) await QueueEntryModel.updateMany({ sessionId, active: true, userId: { $in: abandoned } }, { $set: { leftBySwitch: true } }, { session: ctx.session });
+  if (paired.length > 0) await QueueEntryModel.updateMany({ sessionId, active: true, leftBySwitch: true, userId: { $in: paired } }, { $set: { leftBySwitch: false } }, { session: ctx.session });
   for (const c of changes) {
     const assigned = c.newPartnerId !== null;
     ctx.log({
@@ -67,7 +72,9 @@ export async function recordPartnerChanges(ctx: TxContext, sessionId: Types.Obje
       [c.userId],
       assigned
         ? `Your partner is now ${names.get(c.newPartnerId!) ?? 'assigned'}`
-        : 'Your partner left. We will pair you with the next available player.',
+        : c.reason === 'PLAYER_SWITCH' || c.reason === 'TURN_FILL'
+          ? 'Your partner now plays with someone else. You keep your turn – we are finding you a new partner.'
+          : 'Your partner left. We will pair you with the next available player.',
       { kind: 'PARTNER' },
     );
   }

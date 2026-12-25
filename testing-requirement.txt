@@ -100,11 +100,20 @@ R11 Optional streak limit: champions leave after N wins in a row
     (OFF by default).
 R12 The join QR code changes every 60 seconds (rotating mode); a
     photo of an old code must not work.
-R13 Partner switch: a waiting player (who has a partner) may ask
-    another waiting player (who has a partner) to pair up. It happens
+R13 Partner switch: a waiting player may ask another waiting player
+    to pair up. It happens
     only if that player accepts. The new pair plays at the LATER of
     the two turns; the two old partners become a pair on the EARLIER
     turn. No other pair in the queue moves.
+R14 Switch with the partnerless LAST player: the new pair plays on
+    that last turn. The partner left behind keeps their turn, and:
+    a) every player waiting behind (except the two who switched) is
+       asked "Play with X?" - the first yes becomes the partner;
+    b) a new player who scans is paired with them at once;
+    c) if nobody has said yes when the table gets free, one of the
+       two losers (random) becomes the partner and plays again;
+    d) if the losers do not rejoin (setting OFF), a random player of
+       the LAST pair is moved to them.
 
 ---------------------------------------------------------------------
 3. USER (PLAYER) MODULE
@@ -174,8 +183,8 @@ USR-29  Estimated wait countdown is shown and reduces over time
         (about 6 minutes per match ahead - it is an estimate).
 USR-30  "Your partner" shows the partner's name; when alone it shows
         "Waiting for a partner - the next player who joins...".
-USR-30a "Change partner" button: shown only while waiting WITH a
-        partner and when another complete pair is waiting. The list
+USR-30a "Change partner" button: shown while waiting, when another
+        player can be asked. The list
         shows each player and what your turn becomes.
 USR-30b Ask a player: Home shows "Waiting for X to accept..." with
         Cancel. X gets an alert and a yellow card with No / Accept.
@@ -279,6 +288,18 @@ Q-19  Partner switch, fairness: waiting A+B (1), C+D (2), E+F (3).
 Q-20  Partner switch when a match ends first: A asked E, but A is
       called to the table before E answers. Expected: the request
       disappears and nothing changes.
+Q-21  On the table: Ashish+Utkarsh vs Shivam+Mahen. Waiting:
+      Pankaj+Sandeep (1), Mayank+Gambhir (2), Deependra (3).
+      Sandeep asks Deependra (or the reverse) and it is accepted.
+      Expected: Pankaj alone (1), Mayank+Gambhir (2),
+      Sandeep+Deependra (3). Mayank and Gambhir see "Play with
+      Pankaj?"; Sandeep and Deependra do not.
+Q-22  After Q-21 Mayank says yes. Expected: Pankaj+Mayank (1),
+      Gambhir (2), Sandeep+Deependra (3). Now Sandeep and Deependra
+      are asked to play with Gambhir.
+Q-23  After Q-21 both say no and Ashish+Utkarsh win. Expected: Pankaj
+      + Shivam or Mahen (random) play next; the other loser goes to
+      the end of the queue.
 Q-18  Network drop: turn phone Wi-Fi off for 30 seconds and back on.
       Expected: "Reconnecting" then live data again, correct state.
 

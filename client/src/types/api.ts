@@ -63,13 +63,16 @@ export interface MyMatch {
 export interface SwitchOption {
   id: string;
   name: string;
-  partnerName: string;
   turn: number;
   /** The turn we would both play at. */
   newTurn: number;
 }
 export type SwitchRequest = SwitchOption & { expiresInMs: number };
 export interface PartnerSwitchState {
+  /** My partner switched away; players behind me are being asked. */
+  seeking: boolean;
+  /** A partnerless player ahead of me whose turn I may join. */
+  offer: { id: string; name: string; turn: number } | null;
   options: Array<SwitchOption & { declined: boolean }>;
   sent: SwitchRequest | null;
   received: SwitchRequest[];

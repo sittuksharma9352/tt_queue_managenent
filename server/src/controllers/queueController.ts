@@ -43,5 +43,10 @@ export function createQueueController(deps: EngineDeps) {
     res.json({ me: await viewService.getMyStatus(deps, req.user!.id) });
   };
 
-  return { join, quit, checkIn, me, state, requestSwitch, cancelSwitch, respondSwitch };
+  const answerOffer: RequestHandler = async (req, res) => {
+    await switchService.answerOffer(deps, req.user!.id, req.body.userId as string, req.body.accept as boolean);
+    res.json({ me: await viewService.getMyStatus(deps, req.user!.id) });
+  };
+
+  return { join, quit, checkIn, me, state, requestSwitch, cancelSwitch, respondSwitch, answerOffer };
 }

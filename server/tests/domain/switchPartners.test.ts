@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getTeams, switchPartners } from '../../src/domain/pairing.js';
+import { fillLoneTurn, findLoneTurn, getTeams, joinLonePlayer, switchPartners } from '../../src/domain/pairing.js';
 import { joinAll, partnerOf } from './helpers.js';
 
 const order = (players: ReturnType<typeof joinAll>) => getTeams(players).teams.map((t) => t.players.map((p) => p.userId).sort().join('+'));
@@ -34,10 +34,44 @@ describe('switchPartners', () => {
     }
   });
 
-  it('refuses players without a partner, current partners and yourself', () => {
+  it('refuses current partners, yourself, and a missing fresh number for a solo player', () => {
     const odd = joinAll(['A', 'B', 'C']);
     expect(() => switchPartners(odd, 'A', 'C')).toThrow();
+    expect(() => switchPartners(odd, 'A', 'C', 3)).toThrow();
     expect(() => switchPartners(odd, 'A', 'B')).toThrow();
     expect(() => switchPartners(odd, 'A', 'A')).toThrow();
+  });
+});
+
+describe('switching with the partnerless last player', () => {
+  const queue = () => joinAll(['Pankaj', 'Sandeep', 'Mayank', 'Gambhir', 'Deependra']);
+  const turns = (ps: ReturnType<typeof joinAll>) => {
+    const { teams, unpaired } = getTeams(ps);
+    return [...teams.map((t) => ({ n: t.priority, who: t.players.map((p) => p.userId).sort().join('+') })), ...unpaired.map((p) => ({ n: p.queueNumber, who: p.userId }))]
+      .sort((a, b) => a.n - b.n)
+      .map((x) => x.who);
+  };
+
+  it('same result whoever asks: the one left behind keeps the turn, the new pair plays last', () => {
+    for (const [a, b] of [['Sandeep', 'Deependra'], ['Deependra', 'Sandeep'], ['Deependra', 'Pankaj']] as const) {
+      const left = a === 'Deependra' && b === 'Pankaj' ? 'Sandeep' : 'Pankaj';
+      const r = switchPartners(queue(), a, b, 6).players;
+      expect(turns(r)).toEqual([left, 'Gambhir+Mayank', ['Deependra', a === 'Deependra' ? b : a].sort().join('+')]);
+      expect(findLoneTurn(r)?.userId).toBe(left);
+    }
+  });
+
+  it('a volunteer takes the free place; their old partner keeps the old turn', () => {
+    const r = switchPartners(queue(), 'Sandeep', 'Deependra', 6).players;
+    for (const [mover, mate] of [['Mayank', 'Gambhir'], ['Gambhir', 'Mayank']] as const) {
+      expect(turns(joinLonePlayer(r, 'Pankaj', mover).players)).toEqual([['Pankaj', mover].sort().join('+'), mate, 'Deependra+Sandeep']);
+    }
+  });
+
+  it('the random fill takes from the last pair, only when the turn would be skipped', () => {
+    const r = switchPartners(queue(), 'Sandeep', 'Deependra', 6).players;
+    expect(turns(fillLoneTurn(r, 1, () => 0)!.players)).toEqual(['Deependra+Pankaj', 'Gambhir+Mayank', 'Sandeep']);
+    expect(fillLoneTurn(r, 3, () => 0)).toBeNull(); // no match can form yet
+    expect(fillLoneTurn(queue(), 1, () => 0)).toBeNull(); // last in line: nothing to rescue
   });
 });

@@ -82,6 +82,7 @@ export const PARTNER_CHANGE_REASONS = [
   'PARTNER_PROMOTED_TO_TABLE', // partner taken to complete a champion's team
   'ADMIN_REASSIGN',
   'PLAYER_SWITCH', // two waiting players agreed to become partners
+  'TURN_FILL', // a random waiting player was moved to a player whose turn came without a partner
 ] as const;
 export type PartnerChangeReason = (typeof PARTNER_CHANGE_REASONS)[number];
 

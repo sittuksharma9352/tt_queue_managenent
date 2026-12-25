@@ -1,4 +1,6 @@
+import { randomInt } from 'node:crypto';
 import type { Types } from 'mongoose';
+import { findLoneTurn } from '../../domain/pairing.js';
 import { applyMatchResult, playersReturningOnCancel } from '../../domain/results.js';
 import { assertMatchTransition } from '../../domain/stateMachines.js';
 import type { Side } from '../../domain/types.js';
@@ -19,6 +21,7 @@ import {
   matchStatusOf,
   oid,
   requireActiveMatch,
+  waitingOf,
   type TableState,
 } from './state.js';
 
@@ -242,7 +245,10 @@ export async function completeActiveMatch(
     .lean();
   const allowed = new Set(requeueable.map((u) => String(u._id)));
   const requeued: string[] = [];
-  for (const id of outcome.requeue) {
+  // The first one back becomes the partner of a player whose turn is waiting for one: draw lots.
+  const order = [...outcome.requeue];
+  if (order.length === 2 && findLoneTurn(waitingOf(state)) && randomInt(2) === 1) order.reverse();
+  for (const id of order) {
     if (!allowed.has(id)) continue;
     await enqueueUser(ctx, sessionId, id, null);
     requeued.push(id);

@@ -1,4 +1,6 @@
-import { getTeams, switchPartners } from '../domain/pairing.js';
+import type { Types } from 'mongoose';
+import { canSwitch, findLoneTurn, getTeams, joinLonePlayer, switchPartners, type PairingResult } from '../domain/pairing.js';
+import { nextSequence } from '../models/Counter.js';
 import type { WaitingPlayer } from '../domain/types.js';
 import { QueueEntryModel } from '../models/QueueEntry.js';
 import { HttpError } from '../utils/httpError.js';
@@ -15,15 +17,15 @@ export function isRequestOpen(at: Date | null | undefined, now: Date): boolean {
   return !!at && now.getTime() - at.getTime() < SWITCH_REQUEST_TTL_MS;
 }
 
-/** Both must be waiting, each with a partner, and not already be partners. */
+/**
+ * Both must be waiting and not already partners. A partnerless player may switch only from the end
+ * of the queue; one with pairs behind keeps their turn and gets offers instead.
+ */
 function assertCanSwitch(waiting: readonly WaitingPlayer[], me: string, other: string): void {
   if (me === other) throw new HttpError(400, 'SWITCH_SELF', 'Choose another player');
-  const { teams } = getTeams(waiting);
-  const mine = teams.find((t) => t.players.some((p) => p.userId === me));
-  const theirs = teams.find((t) => t.players.some((p) => p.userId === other));
-  if (!mine) throw new HttpError(409, 'SWITCH_NOT_POSSIBLE', 'You can change your partner only while you are waiting with a partner');
-  if (!theirs) throw new HttpError(409, 'SWITCH_NOT_POSSIBLE', 'That player is no longer waiting with a partner');
-  if (mine === theirs) throw new HttpError(409, 'SWITCH_NOT_POSSIBLE', 'You are already partners');
+  if (!canSwitch(waiting, me)) throw new HttpError(409, 'SWITCH_NOT_POSSIBLE', 'You can change your partner only while you are waiting in the queue');
+  if (!canSwitch(waiting, other)) throw new HttpError(409, 'SWITCH_NOT_POSSIBLE', 'That player cannot switch right now');
+  if (waiting.find((p) => p.userId === me)!.partnerId === other) throw new HttpError(409, 'SWITCH_NOT_POSSIBLE', 'You are already partners');
 }
 
 const nameOf = async (ctx: TxContext, id: string) => (await loadNames([id], ctx.session)).get(id) ?? 'A player';
@@ -77,17 +79,68 @@ export async function respondSwitch(deps: EngineDeps, userId: string, requesterI
 
     const waiting = waitingOf(state);
     assertCanSwitch(waiting, userId, requesterId);
-    const result = switchPartners(waiting, requesterId, userId);
-    await persistWaitingPartners(ctx, state, result.players);
-    await persistQueueNumbers(ctx, state, result.players);
+    const withSolo = waiting.some((p) => (p.userId === userId || p.userId === requesterId) && p.partnerId === null);
+    const newNumber = withSolo ? await nextSequence(`queue:${String(sessionId)}`, ctx.session) : undefined;
+    const result = switchPartners(waiting, requesterId, userId, newNumber);
+    await applySwitch(ctx, sessionId, state, result);
+    const leftBehind = result.changes.find((c) => c.newPartnerId === null);
+    if (leftBehind) {
+      // The two who just switched are not asked to come back.
+      await updateEntry(ctx, state, leftBehind.userId, { $set: { offerNotFor: [oid(userId), oid(requesterId)] } });
+      await announceLonePlayer(ctx, sessionId);
+    }
+  });
+}
 
-    // Any other open request from or to these four was made for the old pairs: drop it.
-    const affected = result.changes.map((c) => oid(c.userId));
-    await QueueEntryModel.updateMany(
-      { sessionId, active: true, $or: [{ userId: { $in: affected } }, { switchRequestTo: { $in: affected } }] },
-      { $set: NO_REQUEST },
-      { session: ctx.session },
-    );
-    await recordPartnerChanges(ctx, sessionId, result.changes);
+async function applySwitch(ctx: TxContext, sessionId: Types.ObjectId, state: TableState, result: PairingResult): Promise<void> {
+  await persistWaitingPartners(ctx, state, result.players);
+  await persistQueueNumbers(ctx, state, result.players);
+  // Any other open request from or to these players was made for the old pairs: drop it.
+  const affected = result.changes.map((c) => oid(c.userId));
+  await QueueEntryModel.updateMany(
+    { sessionId, active: true, $or: [{ userId: { $in: affected } }, { switchRequestTo: { $in: affected } }] },
+    { $set: NO_REQUEST },
+    { session: ctx.session },
+  );
+  await recordPartnerChanges(ctx, sessionId, result.changes);
+}
+
+/** Players in complete pairs behind the lone player, except those who said no or just left them. */
+export function offerCandidates(waiting: readonly WaitingPlayer[], lone: WaitingPlayer, notFor: readonly string[]): string[] {
+  return getTeams(waiting)
+    .teams.filter((t) => t.priority > lone.queueNumber)
+    .flatMap((t) => t.players.map((p) => p.userId))
+    .filter((id) => !notFor.includes(id));
+}
+
+const notForOf = async (ctx: TxContext, sessionId: Types.ObjectId, loneId: string) =>
+  ((await QueueEntryModel.findOne({ sessionId, userId: oid(loneId), active: true }).session(ctx.session).lean())?.offerNotFor ?? []).map(String);
+
+/** Someone kept their turn but lost their partner: ask the players waiting behind them. */
+export async function announceLonePlayer(ctx: TxContext, sessionId: Types.ObjectId): Promise<void> {
+  const waiting = waitingOf(await loadState(ctx, sessionId));
+  const lone = findLoneTurn(waiting);
+  if (!lone) return;
+  const candidates = offerCandidates(waiting, lone, await notForOf(ctx, sessionId, lone.userId));
+  ctx.notify(candidates, `${await nameOf(ctx, lone.userId)} needs a partner and plays before you. Want to join? Answer on the Home page.`, { kind: 'PARTNER_REQUEST' });
+}
+
+/** A player waiting behind answers "play with <lone player>?". The first yes gets the place. */
+export async function answerOffer(deps: EngineDeps, userId: string, loneId: string, accept: boolean): Promise<void> {
+  await runLocked(deps, 'require', async (ctx, sessionId) => {
+    const state = await loadState(ctx, sessionId);
+    const waiting = waitingOf(state);
+    const lone = findLoneTurn(waiting);
+    if (!lone || lone.userId !== loneId || !offerCandidates(waiting, lone, await notForOf(ctx, sessionId, loneId)).includes(userId)) {
+      throw new HttpError(409, 'OFFER_CLOSED', 'This player already has a partner');
+    }
+    if (!accept) {
+      await updateEntry(ctx, state, loneId, { $addToSet: { offerNotFor: oid(userId) } });
+      return;
+    }
+    const mateId = waiting.find((p) => p.userId === userId)!.partnerId!;
+    await applySwitch(ctx, sessionId, state, joinLonePlayer(waiting, loneId, userId));
+    await updateEntry(ctx, state, mateId, { $set: { offerNotFor: [] } });
+    await announceLonePlayer(ctx, sessionId);
   });
 }

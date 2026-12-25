@@ -20,6 +20,7 @@ export interface EntryRow {
   joinedAt: Date;
   calledAt: Date | null;
   checkedInAt: Date | null;
+  leftBySwitch: boolean;
 }
 
 export interface TableState {
@@ -52,6 +53,7 @@ export async function loadState(ctx: TxContext, sessionId: Types.ObjectId): Prom
     joinedAt: e.joinedAt,
     calledAt: e.calledAt ?? null,
     checkedInAt: e.checkedInAt ?? null,
+    leftBySwitch: e.leftBySwitch ?? false,
   }));
   return { gs, entries, match, settings };
 }

@@ -16,6 +16,10 @@ const queueEntrySchema = new Schema(
     switchRequestTo: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     switchRequestAt: { type: Date, default: null },
     switchDeclinedBy: { type: [Schema.Types.ObjectId], default: [] },
+    // While I have no partner: players who must not be asked to join me (said no, or just left me).
+    // A switch between others took my partner: I must get someone before my turn is passed over.
+    leftBySwitch: { type: Boolean, default: false },
+    offerNotFor: { type: [Schema.Types.ObjectId], default: [] },
     joinedAt: { type: Date, default: () => new Date(), required: true },
     calledAt: { type: Date, default: null },
     checkedInAt: { type: Date, default: null },

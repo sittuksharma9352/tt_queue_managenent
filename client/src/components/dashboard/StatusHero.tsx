@@ -86,7 +86,9 @@ export function StatusHero({ me, user, onChanged }: Props) {
             <div className="flex min-w-0 flex-col items-center justify-center rounded-2xl bg-amber-300 px-2 py-3 text-center text-amber-950">
               <span className="text-xs font-bold tracking-wider uppercase">Your partner</span>
               <span className="mt-1 text-base leading-tight font-black">Waiting for one…</span>
-              <span className="mt-1 text-xs">The next player who joins</span>
+              <span className="mt-1 text-xs">
+                {me.partnerSwitch?.seeking ? 'We are asking the players behind you. You keep your turn.' : 'The next player who joins'}
+              </span>
             </div>
           )}
         </div>

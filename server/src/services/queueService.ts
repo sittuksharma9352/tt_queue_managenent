@@ -11,6 +11,7 @@ import { cancelActiveMatch, startMatch } from './engine/lifecycle.js';
 import { enqueueUser, persistWaitingPartners, recordPartnerChanges, transitionEntries } from './engine/persist.js';
 import { championsOf, entryOf, ids, loadNames, loadState, matchPlayers, oid, waitingOf } from './engine/state.js';
 import { verifyQrToken } from './qrService.js';
+import { announceLonePlayer } from './partnerSwitchService.js';
 import { getSettings } from './settingsService.js';
 
 export type JoinOutcome = 'JOINED' | 'ALREADY_IN_QUEUE' | 'ALREADY_PLAYING';
@@ -163,6 +164,7 @@ export async function leaveQueue(
       ctx.notify([userId], `You were removed from the queue${opts.reason?.startsWith('Removed by ') ? ` by ${opts.reason.slice(11)}` : ''}. Scan the QR code again to rejoin.`, { kind: 'REMOVED' });
     }
     await tryPlan(ctx, sessionId);
+    if (quitType === 'QUIT_QUEUE') await announceLonePlayer(ctx, sessionId);
     return { quitType };
   });
 }

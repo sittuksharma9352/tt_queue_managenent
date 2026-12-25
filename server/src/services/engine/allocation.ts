@@ -1,5 +1,6 @@
 import type { Types } from 'mongoose';
-import { pairUnpaired } from '../../domain/pairing.js';
+import { randomInt } from 'node:crypto';
+import { fillLoneTurn, findLoneTurn, pairUnpaired } from '../../domain/pairing.js';
 import { planNextMatch, type PlannedMatch } from '../../domain/planner.js';
 import type { PartnerChange } from '../../domain/types.js';
 import { nextSequence } from '../../models/Counter.js';
@@ -10,7 +11,7 @@ import { TeamModel } from '../../models/Team.js';
 import type { TxContext } from './context.js';
 import { playersReturningOnCancel } from '../../domain/results.js';
 import { cancelActiveMatch, startMatch } from './lifecycle.js';
-import { persistWaitingPartners, recordPartnerChanges, transitionEntries } from './persist.js';
+import { persistQueueNumbers, persistWaitingPartners, recordPartnerChanges, transitionEntries } from './persist.js';
 import { championsOf, entryOf, ids, loadNames, loadState, matchSnapshot, oid, waitingOf, type TableState } from './state.js';
 
 const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x));
@@ -30,6 +31,18 @@ export async function tryPlan(ctx: TxContext, sessionId: Types.ObjectId): Promis
     return;
   }
   if (await normalizePairs(ctx, state)) state = await loadState(ctx, sessionId);
+
+  // A switch left someone alone, nobody agreed to join them and their turn is here: pick at random.
+  const lone = findLoneTurn(waitingOf(state));
+  const mustFill = !!lone && !!entryOf(state, lone.userId)?.leftBySwitch;
+  const championCount = championsOf(state)?.players.length ?? 0;
+  const filled = !mustFill || championCount === 1 ? null : fillLoneTurn(waitingOf(state), championCount === 2 ? 1 : 2, (n) => randomInt(n));
+  if (filled) {
+    await persistWaitingPartners(ctx, state, filled.players);
+    await persistQueueNumbers(ctx, state, filled.players);
+    await recordPartnerChanges(ctx, sessionId, filled.changes);
+    state = await loadState(ctx, sessionId);
+  }
 
   const plan = planNextMatch({
     champions: championsOf(state),

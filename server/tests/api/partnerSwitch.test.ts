@@ -60,13 +60,11 @@ describe('partner switch', () => {
     await post(p[6]!, '/respond', { userId: p[4]!.id, accept: true }).expect(409);
   });
 
-  it('refuses playing, partnerless, own partner and self', async () => {
-    const p = await setup(9); // P9 waits alone
-    for (const target of [p[0]!, p[8]!, p[5]!]) await post(p[4]!, '', { userId: target.id }).expect(409);
+  it('refuses playing, own partner and self', async () => {
+    const p = await setup(9);
+    for (const target of [p[0]!, p[5]!]) await post(p[4]!, '', { userId: target.id }).expect(409);
     await post(p[4]!, '', { userId: p[4]!.id }).expect(400);
     await post(p[0]!, '', { userId: p[4]!.id }).expect(409);
-    await post(p[8]!, '', { userId: p[4]!.id }).expect(409);
-    expect((await api.me(p[8]!)).partnerSwitch).toBeNull();
     await request(app).post('/api/queue/partner-switch').send({ userId: p[4]!.id }).expect(401);
   });
 
@@ -82,5 +80,85 @@ describe('partner switch', () => {
     const groups = (await api.state(p[4]!)).upcoming;
     expect(groups).toHaveLength(3);
     expect(groups.every((g: { complete: boolean }) => g.complete)).toBe(true);
+  });
+});
+
+describe('switch with a partnerless player (the Pankaj case)', () => {
+  const NAMES = ['Ashish', 'Utkarsh', 'Shivam', 'Mahen', 'Pankaj', 'Sandeep', 'Mayank', 'Gambhir', 'Deependra'] as const;
+  type Who = Record<(typeof NAMES)[number], TestUser>;
+
+  async function afterSwitch(asker: 'Sandeep' | 'Deependra' = 'Sandeep') {
+    const list = await createPlayers(config, [...NAMES]);
+    for (const u of list) await api.join(u).expect(201);
+    const w = Object.fromEntries(list.map((u) => [u.name, u])) as Who;
+    const [boss] = await createPlayers(config, ['Boss'], 'ADMIN');
+    const other = asker === 'Sandeep' ? 'Deependra' : 'Sandeep';
+    await post(w[asker], '', { userId: w[other].id }).expect(201);
+    await post(w[other], '/respond', { userId: w[asker].id, accept: true }).expect(200);
+    return { w, boss: boss! };
+  }
+  const finish = async (boss: TestUser, w: Who) => {
+    const m = (await api.state(w.Ashish)).currentMatch;
+    if (m.status === 'READY') await api.control(boss, `/matches/${m.id}/start`).expect(200);
+    await api.control(boss, `/matches/${m.id}/declare-winner`, { winnerSide: 'A' }).expect(200);
+    return (await api.state(w.Ashish)).currentMatch;
+  };
+
+  it.each(['Sandeep', 'Deependra'] as const)('%s asks: Pankaj keeps turn 1, the new pair is turn 3', async (asker) => {
+    const { w } = await afterSwitch(asker);
+    expect(await order(w.Pankaj)).toEqual(['Pankaj', 'Gambhir+Mayank', 'Deependra+Sandeep']);
+    expect((await api.me(w.Pankaj)).partnerSwitch.seeking).toBe(true);
+    for (const u of [w.Mayank, w.Gambhir]) expect((await api.me(u)).partnerSwitch.offer).toMatchObject({ name: 'Pankaj', turn: 1 });
+    for (const u of [w.Sandeep, w.Deependra]) expect((await api.me(u)).partnerSwitch.offer).toBeNull();
+    await post(w.Sandeep, '/offer', { userId: w.Pankaj.id, accept: true }).expect(409);
+  });
+
+  it('Mayank says yes: plays with Pankaj; Gambhir keeps turn 2 and is offered to those behind', async () => {
+    const { w } = await afterSwitch();
+    await post(w.Mayank, '/offer', { userId: w.Pankaj.id, accept: true }).expect(200);
+    expect(await order(w.Pankaj)).toEqual(['Mayank+Pankaj', 'Gambhir', 'Deependra+Sandeep']);
+    await post(w.Gambhir, '/offer', { userId: w.Pankaj.id, accept: true }).expect(409); // too late
+    expect((await api.me(w.Sandeep)).partnerSwitch.offer).toMatchObject({ name: 'Gambhir', turn: 2 });
+  });
+
+  it('everyone says no: a random loser joins Pankaj and they play next', async () => {
+    const { w, boss } = await afterSwitch();
+    for (const u of [w.Mayank, w.Gambhir]) {
+      await post(u, '/offer', { userId: w.Pankaj.id, accept: false }).expect(200);
+      expect((await api.me(u)).partnerSwitch.offer).toBeNull();
+    }
+    const next = await finish(boss, w);
+    expect(names(next.teamA).sort()).toEqual(['Ashish', 'Utkarsh']);
+    const team = names(next.teamB);
+    expect(team).toContain('Pankaj');
+    const loser = team.find((n) => n !== 'Pankaj')!;
+    expect(['Shivam', 'Mahen']).toContain(loser);
+    const otherLoser = loser === 'Shivam' ? 'Mahen' : 'Shivam';
+    expect(await order(w.Ashish)).toEqual(['Gambhir+Mayank', 'Deependra+Sandeep', otherLoser]);
+  });
+
+  it('losers are not re-queued: a random player of the last pair joins Pankaj', async () => {
+    const { w, boss } = await afterSwitch();
+    const current = (await api.admin(boss, 'get', '/settings').expect(200)).body;
+    const qc = (current.settings ?? current).queueConfiguration;
+    await api.admin(boss, 'patch', '/settings', { queueConfiguration: { ...qc, autoRequeueLosers: false } }).expect(200);
+    const team = names((await finish(boss, w)).teamB);
+    expect(team).toContain('Pankaj');
+    const picked = team.find((n) => n !== 'Pankaj')!;
+    expect(['Sandeep', 'Deependra']).toContain(picked);
+    expect(await order(w.Ashish)).toEqual(['Gambhir+Mayank', picked === 'Sandeep' ? 'Deependra' : 'Sandeep']);
+  });
+
+  it('a new player who scans is paired with Pankaj at once', async () => {
+    const { w } = await afterSwitch();
+    const [x] = await createPlayers(config, ['Rahul']);
+    await api.join(x!).expect(201);
+    expect(await order(w.Pankaj)).toEqual(['Pankaj+Rahul', 'Gambhir+Mayank', 'Deependra+Sandeep']);
+  });
+
+  it('two people accept at the same moment: only one gets the place', async () => {
+    const { w } = await afterSwitch();
+    const res = await Promise.all([w.Mayank, w.Gambhir].map((u) => post(u, '/offer', { userId: w.Pankaj.id, accept: true })));
+    expect(res.map((r) => r.status).sort()).toEqual([200, 409]);
   });
 });

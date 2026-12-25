@@ -36,6 +36,23 @@ export function PartnerSwitch({ data, myTurn, onChanged }: Props) {
 
   return (
     <div className="space-y-3">
+      {data.offer && (
+        <div role="alert" className="rounded-2xl border-2 border-brand-700 bg-green-50 p-4">
+          <p className="text-lg leading-snug font-black text-brand-950">🏓 Play with {data.offer.name}?</p>
+          <p className="mt-1 text-sm text-gray-700">
+            {data.offer.name} needs a partner. Your turn becomes {ordinal(data.offer.turn)} (now {ordinal(myTurn)}). The first yes gets the place.
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <Button size="lg" variant="secondary" disabled={!!busy} loading={busy === 'offer-no'} onClick={() => void send('offer-no', '/offer', { userId: data.offer!.id, accept: false }, 'OK, nothing changes for you.')}>
+              No
+            </Button>
+            <Button size="lg" disabled={!!busy} loading={busy === 'offer-yes'} onClick={() => void send('offer-yes', '/offer', { userId: data.offer!.id, accept: true }, `${data.offer!.name} is now your partner`)}>
+              Yes
+            </Button>
+          </div>
+        </div>
+      )}
+
       {data.received.map((r) => (
         <div key={r.id} role="alert" className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-4">
           <p className="text-lg leading-snug font-black text-amber-950">🔄 {r.name} wants to be your partner</p>
@@ -109,7 +126,7 @@ function PickDialog({ open, data, busy, turnText, onClose, onPick }: PickProps) 
         <h2 id="pick-partner" className="text-lg font-bold text-gray-900">
           Who do you want to play with?
         </h2>
-        <p className="mt-1 text-sm text-gray-600">They must accept. To keep it fair, you both play at the later of your two turns.</p>
+        <p className="mt-1 text-sm text-gray-600">They must accept. To keep it fair, you both play at the later of your two turns. Your old partner keeps a turn too.</p>
         <ul className="mt-3 max-h-[50vh] divide-y divide-gray-100 overflow-y-auto">
           {data.options.map((o) => (
             <li key={o.id} className="flex items-center justify-between gap-3 py-3">
@@ -126,7 +143,7 @@ function PickDialog({ open, data, busy, turnText, onClose, onPick }: PickProps) 
               )}
             </li>
           ))}
-          {data.options.length === 0 && <li className="py-3 text-sm text-gray-500">Nobody else is waiting with a partner right now.</li>}
+          {data.options.length === 0 && <li className="py-3 text-sm text-gray-500">Nobody else is waiting right now.</li>}
         </ul>
         <Button block variant="secondary" className="mt-4" onClick={onClose}>
           Close

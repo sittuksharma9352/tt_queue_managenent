@@ -182,16 +182,86 @@ export function reassignPartners(players: readonly WaitingPlayer[], a: string, b
 }
 
 /**
+ * The waiting player whose turn is at risk: no partner, while complete pairs wait behind them.
+ * (A partnerless player at the very end is simply the newest one and not at risk.)
+ */
+export function findLoneTurn(players: readonly WaitingPlayer[]): WaitingPlayer | null {
+  const { teams, unpaired } = getTeams(players);
+  const lone = unpaired[0];
+  return lone && teams.some((t) => t.priority > lone.queueNumber) ? lone : null;
+}
+
+/**
+ * `moverId` leaves their partner to play with the partnerless `loneId` on the lone player's
+ * earlier turn. The mover's old partner keeps the old pair's place.
+ */
+export function joinLonePlayer(
+  players: readonly WaitingPlayer[],
+  loneId: string,
+  moverId: string,
+  reason: PartnerChangeReason = 'PLAYER_SWITCH',
+): PairingResult {
+  const lone = findLoneTurn(players);
+  if (!lone || lone.userId !== loneId) throw new DomainError('PLAYER_NOT_FOUND', 'That player already has a partner');
+  const team = getTeams(players).teams.find((t) => t.players.some((p) => p.userId === moverId));
+  if (!team || team.priority < lone.queueNumber) throw new DomainError('PLAYER_NOT_FOUND', 'Only players waiting behind can join');
+  const mate = team.players.find((p) => p.userId !== moverId)!;
+  const [low, high] = [team.players[0].queueNumber, team.players[1].queueNumber];
+  const result = players.map((p) => {
+    if (p.userId === loneId) return { ...p, partnerId: moverId };
+    if (p.userId === moverId) return { ...p, partnerId: loneId, queueNumber: high };
+    if (p.userId === mate.userId) return { ...p, partnerId: null, queueNumber: low };
+    return { ...p };
+  });
+  return {
+    players: sortByQueue(result),
+    changes: [
+      { userId: loneId, previousPartnerId: null, newPartnerId: moverId, reason },
+      { userId: moverId, previousPartnerId: mate.userId, newPartnerId: loneId, reason },
+      { userId: mate.userId, previousPartnerId: moverId, newPartnerId: null, reason },
+    ],
+  };
+}
+
+/**
+ * Last resort before a match forms: if the next match (needing `teamsNeeded` waiting pairs) would
+ * skip a partnerless player, give them a random player of the LAST pair, which delays nobody.
+ */
+export function fillLoneTurn(
+  players: readonly WaitingPlayer[],
+  teamsNeeded: number,
+  pickIndex: (n: number) => number,
+): PairingResult | null {
+  const lone = findLoneTurn(players);
+  const { teams } = getTeams(players);
+  const lastCalled = teams[teamsNeeded - 1];
+  if (!lone || !lastCalled || lastCalled.priority < lone.queueNumber) return null;
+  const lastTeam = teams[teams.length - 1]!;
+  return joinLonePlayer(players, lone.userId, lastTeam.players[pickIndex(2)]!.userId, 'TURN_FILL');
+}
+
+/** True if this player may take part in a partner switch (see switchPartners). */
+export function canSwitch(players: readonly WaitingPlayer[], userId: string): boolean {
+  return players.some((p) => p.userId === userId) && findLoneTurn(players)?.userId !== userId;
+}
+
+/**
  * Two waiting players from different pairs agree to become partners.
  *
  * Fairness: the new pair plays at the LATER of the two turns and the two players left behind
  * become partners on the EARLIER turn. The player coming from the earlier pair trades queue
  * numbers with the later player's old partner, so each turn keeps exactly the same two queue
  * numbers and no other pair in the queue moves.
+ *
+ * One of them may be the partnerless player at the END of the queue: they play together on that
+ * last turn, and the partner left behind keeps the old pair's turn (see findLoneTurn). The player
+ * who leaves the pair gets `newNumber`, a fresh number from the end of the queue.
  */
-export function switchPartners(players: readonly WaitingPlayer[], a: string, b: string): PairingResult {
+export function switchPartners(players: readonly WaitingPlayer[], a: string, b: string, newNumber?: number): PairingResult {
   if (a === b) throw new DomainError('INCONSISTENT_PAIRING', 'A player cannot partner themself');
   const { teams } = getTeams(players);
+  const solo = players.find((p) => (p.userId === a || p.userId === b) && p.partnerId === null);
+  if (solo) return switchWithSolo(players, solo, solo.userId === a ? b : a, newNumber);
   const teamA = teams.find((t) => t.players.some((p) => p.userId === a));
   const teamB = teams.find((t) => t.players.some((p) => p.userId === b));
   if (!teamA || !teamB) throw new DomainError('PLAYER_NOT_FOUND', 'Both players must be waiting with a partner');
@@ -212,6 +282,28 @@ export function switchPartners(players: readonly WaitingPlayer[], a: string, b: 
     [lateMate.userId, { ...lateMate, queueNumber: earlyPlayer.queueNumber, partnerId: earlyMate.userId }],
   ]);
   const changes: PartnerChange[] = [earlyPlayer, latePlayer, earlyMate, lateMate].map((p) => ({
+    userId: p.userId,
+    previousPartnerId: p.partnerId,
+    newPartnerId: next.get(p.userId)!.partnerId,
+    reason: 'PLAYER_SWITCH',
+  }));
+  return { players: sortByQueue(players.map((p) => next.get(p.userId) ?? { ...p })), changes };
+}
+
+function switchWithSolo(players: readonly WaitingPlayer[], solo: WaitingPlayer, leaverId: string, newNumber?: number): PairingResult {
+  const leaver = players.find((p) => p.userId === leaverId);
+  const mate = players.find((p) => p.userId === leaver?.partnerId);
+  if (!leaver || !mate) throw new DomainError('PLAYER_NOT_FOUND', 'Both players must be waiting in the queue');
+  if (!canSwitch(players, solo.userId)) throw new DomainError('INCONSISTENT_PAIRING', 'This player keeps their own turn');
+  if (newNumber === undefined || players.some((p) => p.queueNumber >= newNumber)) {
+    throw new DomainError('INCONSISTENT_PAIRING', 'A fresh queue number is needed');
+  }
+  const next = new Map<string, WaitingPlayer>([
+    [solo.userId, { ...solo, partnerId: leaverId }],
+    [leaverId, { ...leaver, partnerId: solo.userId, queueNumber: newNumber }],
+    [mate.userId, { ...mate, partnerId: null, queueNumber: Math.min(leaver.queueNumber, mate.queueNumber) }],
+  ]);
+  const changes: PartnerChange[] = [solo, leaver, mate].map((p) => ({
     userId: p.userId,
     previousPartnerId: p.partnerId,
     newPartnerId: next.get(p.userId)!.partnerId,

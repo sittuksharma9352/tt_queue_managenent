@@ -20,6 +20,7 @@ export function createQueueRouter(config: AppConfig, deps: EngineDeps, authentic
   router.post('/partner-switch', switchLimiter, validateBody(userIdSchema), ctrl.requestSwitch);
   router.post('/partner-switch/cancel', switchLimiter, ctrl.cancelSwitch);
   router.post('/partner-switch/respond', switchLimiter, validateBody(switchRespondSchema), ctrl.respondSwitch);
+  router.post('/partner-switch/offer', switchLimiter, validateBody(switchRespondSchema), ctrl.answerOffer);
   router.get('/me', ctrl.me);
   router.get('/state', ctrl.state);
   return router;
